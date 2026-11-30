@@ -11,6 +11,15 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    id: '2026-12-01',
+    title: 'Lista de precios para imprimir',
+    items: [
+      'En Productos, "Imprimir precios" saca tus precios en papel por categoría, con presentaciones y códigos.',
+      'Déjala en el mostrador: si se va la luz o el internet, sigues cobrando con los precios a la mano.',
+      'Puedes agregar una segunda columna con el precio mayorista.',
+    ],
+  },
+  {
     id: '2026-11-29',
     title: 'Tus productos en Excel',
     items: [

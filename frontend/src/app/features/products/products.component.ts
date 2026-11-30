@@ -40,6 +40,8 @@ import { MANUAL_PRODUCTS_TRIGGER } from '../ai/aska-nudge';
           <app-xaska-ia-logo size="btn" /> Cargar con Aska
         </a>
       }
+      <a appButton routerLink="/app/productos/lista-de-precios" label="Imprimir precios" icon="pi pi-print" severity="secondary"
+         [text]="true"></a>
       @if (canManage()) {
         <a appButton routerLink="/app/productos/importar" label="Importar desde Excel" icon="pi pi-file-excel" severity="secondary"
            [outlined]="true"></a>
