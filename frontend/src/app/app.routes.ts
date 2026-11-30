@@ -198,6 +198,14 @@ export const routes: Routes = [
           import('./features/products/cost-review.component').then((m) => m.CostReviewComponent),
       },
       {
+        path: 'productos/lista-de-precios',
+        title: 'Lista de precios para imprimir',
+        canActivate: [permissionGuard],
+        data: { permission: 'products:read' },
+        loadComponent: () =>
+          import('./features/products/price-book.component').then((m) => m.PriceBookComponent),
+      },
+      {
         path: 'productos/importar',
         title: 'Importar productos',
         canActivate: [permissionGuard],

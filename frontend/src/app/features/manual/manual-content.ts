@@ -740,6 +740,21 @@ export const MANUAL: readonly ManualChapter[] = [
         ],
       },
       {
+        id: 'lista-de-precios',
+        title: 'Lista de precios para imprimir',
+        summary: 'Tus precios en papel, por categoría, para seguir vendiendo cuando se va la luz o el internet.',
+        steps: [
+          'En Productos toca "Imprimir precios".',
+          'Si quieres, elige una segunda columna (por ejemplo, el precio mayorista) y la sede.',
+          'Toca "Imprimir". Sale en hoja carta a dos columnas, con las presentaciones (caja, paca) y los códigos.',
+          'Guárdala en el mostrador. Si se va la luz, cobra con la lista y anota las ventas; cuando vuelva, regístralas en Vender.',
+        ],
+        tips: [
+          'La lista muestra la fecha y la hora en que se imprimió: cuando cambies precios, imprime una nueva.',
+          'No trae costos, así que la puede usar cualquier persona que venda.',
+        ],
+      },
+      {
         id: 'importar-productos',
         title: 'Importar productos desde Excel',
         summary: 'Carga muchos productos de una vez llenando una plantilla de Excel.',

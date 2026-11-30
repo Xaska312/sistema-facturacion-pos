@@ -300,6 +300,16 @@ export const SCREEN_HELP: Readonly<Record<string, HelpTopic>> = {
       '"Descargar mis productos" te da tus productos en el mismo Excel: corrígelos y vuelve a subirlos.',
     ],
   },
+  '/app/productos/lista-de-precios': {
+    manual: 'lista-de-precios',
+    title: 'Lista de precios para imprimir',
+    tips: [
+      'Imprímela y déjala en el mostrador: si se va la luz o el internet, sigues cobrando con los precios a la mano.',
+      'En "Segunda columna" agrega el precio mayorista u otra lista de precios.',
+      'Con varias sedes, elige una para imprimir solo lo que vende esa sede.',
+      'Sale con la fecha y la hora: cuando cambies precios, imprime una nueva.',
+    ],
+  },
   '/app/catalogo': {
     manual: 'catalogo',
     title: 'Ajustes de catálogo',

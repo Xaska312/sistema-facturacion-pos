@@ -3,6 +3,7 @@ package com.poshibrido.catalog.api;
 import com.poshibrido.catalog.application.PricingApi.ResolvedPrice;
 import com.poshibrido.catalog.application.ProductCommand;
 import com.poshibrido.catalog.application.CostReviewService;
+import com.poshibrido.catalog.application.PriceBookService;
 import com.poshibrido.catalog.application.ProductExportService;
 import com.poshibrido.catalog.application.ProductImportService;
 import com.poshibrido.catalog.application.ProductLookupService;
@@ -60,6 +61,7 @@ public class ProductController {
     private final com.poshibrido.catalog.application.BranchSaleCategories branchSales;
     private final ProductImportService importer;
     private final ProductExportService exporter;
+    private final PriceBookService priceBook;
     private final ExportGate exportGate;
     private final CostReviewService costReview;
 
@@ -120,6 +122,17 @@ public class ProductController {
         return PageResponse.of(products.search(search, categoryId, branchSales.allowed(branchId).orElse(null),
                 includeInactive, includeVariants,
                 PageRequests.of(page, size, sort, SORTABLE, Sort.by("name"))), v -> v);
+    }
+
+    /**
+     * Lista de precios para imprimir (decisión 383): productos activos por categoría, con presentaciones y,
+     * opcionalmente, el precio de otra lista. Sin costos. Con branchId, solo lo que vende esa sede.
+     */
+    @GetMapping("/api/v1/products/price-book")
+    @PreAuthorize("hasAuthority('products:read')")
+    public PriceBookService.PriceBook priceBook(@RequestParam(required = false) UUID priceListId,
+                                                @RequestParam(required = false) UUID branchId) {
+        return priceBook.priceBook(priceListId, branchId);
     }
 
     /** Busca por código de barras o SKU y devuelve unidad y precio vigente (lector de la pantalla de venta). */

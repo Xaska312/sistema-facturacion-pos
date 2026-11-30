@@ -81,6 +81,31 @@ export interface CostReviewRow {
   suspicious: boolean;
 }
 
+/** Lista de precios para imprimir (decisión 383). */
+export interface PriceBookPresentation {
+  unit: string;
+  factor: number;
+  price: number;
+  listPrice: number | null;
+}
+
+export interface PriceBookRow {
+  category: string | null;
+  sku: string;
+  name: string;
+  unit: string;
+  barcode: string | null;
+  price: number;
+  listPrice: number | null;
+  openPrice: boolean;
+  presentations: PriceBookPresentation[];
+}
+
+export interface PriceBook {
+  listName: string | null;
+  rows: PriceBookRow[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class CatalogApi {
   private readonly http = inject(HttpClient);
@@ -176,6 +201,18 @@ export class CatalogApi {
   /** Todos los productos en el formato de la plantilla, con precios por lista y existencias (decisión 382). */
   exportProducts(): Observable<HttpResponse<Blob>> {
     return this.http.get('/api/v1/products/export', { observe: 'response', responseType: 'blob' });
+  }
+
+  /** Lista de precios para imprimir: por categoría, con presentaciones y otra lista opcional (decisión 383). */
+  priceBook(priceListId: string | null, branchId: string | null): Observable<PriceBook> {
+    let params = new HttpParams();
+    if (priceListId) {
+      params = params.set('priceListId', priceListId);
+    }
+    if (branchId) {
+      params = params.set('branchId', branchId);
+    }
+    return this.http.get<PriceBook>('/api/v1/products/price-book', { params });
   }
 
   /** Productos con IVA y costo para revisar si el costo se escribió con IVA (decisión 349). */
