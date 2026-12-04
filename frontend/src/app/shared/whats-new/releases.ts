@@ -11,6 +11,14 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    id: '2026-12-05',
+    title: 'Busca por nombre al vender',
+    items: [
+      'En Vender escribe el nombre del producto en el campo grande (por ejemplo "arroz"): la lista muestra solo lo que coincide.',
+      'Si hay uno solo, Enter lo agrega. El lector de código de barras funciona igual que siempre.',
+    ],
+  },
+  {
     id: '2026-12-01',
     title: 'Lista de precios para imprimir',
     items: [

@@ -145,4 +145,30 @@ describe('ProductGridComponent', () => {
     expect(picked.map((m) => m.id)).toEqual(['m']);
     expect(element().querySelector('button[aria-label="Agregar a favoritos: Tenis Runner"]')).toBeNull();
   });
+
+  it('searches the whole catalog while typing a name and goes back to the tab when cleared (decisión 384)', async () => {
+    jasmine.clock().install();
+    try {
+      create();
+      catalog.products.calls.reset();
+      catalog.products.and.returnValue(of(page<Product>([product('r', 'Arroz Roa'), product('i', 'Arroz viejo', { active: false })])));
+      fixture.componentRef.setInput('search', 'arroz');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.searchMatches('arroz')).toBeNull();
+      jasmine.clock().tick(300);
+      fixture.detectChanges();
+      expect(catalog.products).toHaveBeenCalledWith(jasmine.objectContaining({ search: 'arroz', page: 0 }));
+      expect(element().textContent).toContain('Productos con "arroz"');
+      expect(fixture.componentInstance.searchMatches('arroz')?.map((p) => p.name)).toEqual(['Arroz Roa']);
+      expect(fixture.componentInstance.searchMatches('otro')).toBeNull();
+
+      catalog.products.and.returnValue(of(page<Product>([product('a', 'Gaseosa')])));
+      fixture.componentRef.setInput('search', '');
+      fixture.detectChanges();
+      expect(element().textContent).not.toContain('Productos con');
+      expect(element().textContent).toContain('Gaseosa');
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
 });

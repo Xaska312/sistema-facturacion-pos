@@ -236,6 +236,7 @@ _Dueño y un cajero, con XASKA Impresora y cajón; XASKA IA activo_
 | ☐ | 108 | En Productos → Importar, subir un Excel con la columna "precio_mayorista" (algunas celdas vacías); luego vender a un cliente con la lista Mayorista. | El reporte dice "listas de precios nuevas: MAYORISTA" (si no existía); al venderle al cliente mayorista se cobra ese precio, y donde la celda estaba vacía, el normal. |
 | ☐ | 109 | En Productos → Importar, tocar "Descargar mis productos", abrir el Excel, cambiar el precio mayorista de un producto y subir el mismo archivo. | El Excel trae todos los productos con su precio, precio_mayorista y existencia; al revisarlo no hay errores; solo cambia ese precio y la existencia sigue igual. |
 | ☐ | 110 | En Productos tocar "Imprimir precios", elegir la segunda columna Mayorista e imprimir (o guardar como PDF). | Sale en carta a dos columnas, por categoría, con presentaciones, códigos, la fecha y la hora; sin costos; el cajero también puede imprimirla. |
+| ☐ | 111 | En Vender, escribir "arroz" en el campo grande (sin F2); luego pulsar Enter; luego escribir el nombre de un producto único y Enter; luego pasar el lector. | La lista muestra solo los arroces mientras se escribe; con varios, Enter pide tocar uno; con uno solo, Enter lo agrega y el campo queda limpio; el lector agrega como siempre. En el celular hay un solo campo de búsqueda. |
 
 ## Hallazgos
 

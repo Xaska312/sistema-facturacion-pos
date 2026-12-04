@@ -114,9 +114,10 @@
   "title": "Agregar productos a la venta",
   "summary": "La pantalla de venta funciona con lector de código de barras, con teclado o tocando los productos (ideal en tablet y celular).",
   "steps": [
-   "Pasa el lector por el código de barras, o escribe el código o el SKU y pulsa Enter.",
+   "Pasa el lector por el código de barras, o escribe el código y pulsa Enter.",
+   "Si no tienes el código, escribe el nombre en el mismo campo (por ejemplo \"arroz\"): la lista muestra solo lo que coincide. Toca el producto, o pulsa Enter si hay uno solo.",
    "Para varias unidades escribe la cantidad, un asterisco y el código: 3*7701234567890.",
-   "Si no tienes el código a mano, pulsa F2 (o \"Buscar\") y escribe parte del nombre. En el celular toca el campo \"Buscar producto por nombre o código\" que está arriba.",
+   "En el celular toca el campo grande \"Buscar producto por nombre o código\" que está arriba.",
    "También puedes elegir una categoría y tocar el producto."
   ],
   "tips": [
@@ -1516,8 +1517,8 @@
   "summary": "Casi siempre es que el código no está registrado en el producto.",
   "steps": [],
   "tips": [
-   "Verifica que el cursor esté en el campo \"Código de barras o SKU\".",
-   "Busca el producto con F2 y revisa que tenga ese código de barras; si no, agrégalo en Productos.",
+   "Verifica que el cursor esté en el campo \"Escanea el código o escribe el nombre del producto\".",
+   "Escribe el nombre del producto en ese mismo campo y revisa que tenga ese código de barras; si no, agrégalo en Productos.",
    "Prueba el lector en un bloc de notas: debe escribir el código y pasar de línea (Enter)."
   ],
   "who": null

@@ -1,5 +1,7 @@
 import { Product, ProductModelRow } from '../../core/api/api.models';
-import { firstName, gridCards, groupSearchResults, initial, modelNameOf, searchRows } from './pos-cards';
+import {
+  firstName, gridCards, groupSearchResults, initial, looksLikeName, matchesTerm, modelNameOf, pickFromMatches, searchRows,
+} from './pos-cards';
 
 const product = (id: string, name: string, over: Partial<Product> = {}): Product => ({
   id, sku: id.toUpperCase(), name, description: null, categoryId: null, categoryName: null, baseUnitId: 'u',
@@ -58,5 +60,35 @@ describe('pos-cards (fase 8d)', () => {
     expect(initial('"ñame" por libra')).toBe('Ñ');
     expect(initial('  3 x 2 jabón')).toBe('3');
     expect(initial('***')).toBe('·');
+  });
+
+  describe('buscar por nombre en Vender (decisión 384)', () => {
+    it('tells a name from a code', () => {
+      expect(looksLikeName('arroz')).toBeTrue();
+      expect(looksLikeName('AGUA-600')).toBeTrue();
+      expect(looksLikeName('7701234567890')).toBeFalse();
+      expect(looksLikeName('3*7701234567890')).toBeFalse();
+      expect(looksLikeName('2*AGUA-600')).toBeFalse();
+      expect(looksLikeName('a')).toBeFalse();
+    });
+
+    it('matches every word in the name or the SKU, without accents or case', () => {
+      const rice = product('arr-500', 'Arroz Roa 500 g');
+      expect(matchesTerm(rice, 'arroz 500')).toBeTrue();
+      expect(matchesTerm(rice, 'ROA')).toBeTrue();
+      expect(matchesTerm(product('az', 'Azúcar Manuelita'), 'azucar')).toBeTrue();
+      expect(matchesTerm(rice, 'arroz diana')).toBeFalse();
+      expect(matchesTerm(rice, 'arr-500')).toBeTrue();
+    });
+
+    it('adds the exact SKU or the only match, asks to choose among several, and falls back to the code', () => {
+      const a = product('agua-600', 'Agua 600 ml');
+      const b = product('agua-1l', 'Agua 1 L');
+      expect(pickFromMatches([a, b], 'agua-600')).toEqual({ kind: 'add', product: a });
+      expect(pickFromMatches([b], 'agua 1')).toEqual({ kind: 'add', product: b });
+      expect(pickFromMatches([a, b], 'agua')).toEqual({ kind: 'choose', count: 2 });
+      expect(pickFromMatches([], 'xyz')).toEqual({ kind: 'code' });
+      expect(pickFromMatches(null, 'agua')).toEqual({ kind: 'code' });
+    });
   });
 });

@@ -79,7 +79,7 @@ import { POS_SHORTCUTS, methodIcon, methodLabel } from './pos-labels';
 import { POS_TOUR } from './pos-tour';
 import { PosHeaderComponent } from './pos-header.component';
 import { ProductGridComponent } from './product-grid.component';
-import { SearchRow, groupSearchResults, searchRows } from './pos-cards';
+import { SearchRow, groupSearchResults, looksLikeName, pickFromMatches, searchRows } from './pos-cards';
 import { OfflineCatalogService } from '../../core/offline/offline-catalog.service';
 import { OfflineSalesService, isNetworkError } from '../../core/offline/offline-sales.service';
 import { OfflineBarComponent } from './offline-bar.component';
@@ -193,15 +193,17 @@ const STOCK_PAGES = 5;
             </div>
             <!-- Baldosa del lector: el campo de código grande y las herramientas de la venta. -->
             <div class="scan-tile">
-              <div class="relative flex-1 min-w-0" data-tour="scanner">
+              <!-- En el celular se busca con el botón grande de arriba: un solo campo (decisión 384). -->
+              <div class="relative flex-1 min-w-0 hidden md:block" data-tour="scanner">
                 <i class="pi pi-barcode absolute left-4 top-1/2 -translate-y-1/2 z-10 pointer-events-none text-brand text-lg" aria-hidden="true"></i>
                 <input #scanner appInput class="scanner-input w-full h-14" [(ngModel)]="code" (keydown.enter)="scan()"
-                       (blur)="keepFocus()" autocomplete="off" aria-label="Código de barras o SKU"
+                       (ngModelChange)="codeChanged($event)" (keydown.escape)="clearTyped($event)"
+                       (blur)="keepFocus()" autocomplete="off" aria-label="Escanea el código o escribe el nombre del producto"
                        [attr.inputmode]="keyboard() ? null : 'none'"
-                       placeholder="Escanea o escribe el código / SKU y Enter (3*código = 3 unidades)" />
+                       placeholder="Escanea el código o escribe el nombre del producto" />
               </div>
               @if (coarsePointer) {
-                <button type="button" class="tool-btn" [attr.aria-pressed]="keyboard()"
+                <button type="button" class="tool-btn max-md:!hidden" [attr.aria-pressed]="keyboard()"
                         title="Mostrar el teclado en pantalla al tocar el campo de código" (click)="toggleKeyboard()">
                   <i class="pi pi-pencil" aria-hidden="true"></i><span class="hidden sm:inline">Teclado</span>
                   <span class="sr-only sm:hidden">Mostrar teclado para escribir el código</span>
@@ -222,6 +224,7 @@ const STOCK_PAGES = 5;
               }
             </div>
             <app-product-grid class="flex-1" data-tour="products" [favoriteIds]="favorites()" [stock]="stock()"
+                              [search]="typed()"
                               [onlyCategories]="saleCategories()" [restrictFavorites]="true"
                               (pick)="pickProduct($event)" (pickModel)="openModel($event.id)"
                               (favoriteToggle)="toggleFavorite($event)" />
@@ -954,6 +957,7 @@ export class PosComponent implements OnInit, OnDestroy, HasUnsavedChanges {
   private readonly customerSearch = viewChild<ElementRef<HTMLInputElement>>('customerSearch');
   private readonly holdLabelInput = viewChild<ElementRef<HTMLInputElement>>('holdLabelInput');
   private readonly cart = viewChild(CartPanelComponent);
+  private readonly grid = viewChild(ProductGridComponent);
   private readonly newCustomer = viewChild(NewCustomerDialogComponent);
 
   protected readonly cop = formatCop;
@@ -1058,6 +1062,8 @@ export class PosComponent implements OnInit, OnDestroy, HasUnsavedChanges {
   private readonly methodsById = computed(() => new Map(this.methods().map((m) => [m.id, m])));
 
   protected code = '';
+  /** Lo escrito en el campo cuando parece un nombre: la cuadrícula muestra lo que coincide (decisión 384). */
+  protected readonly typed = signal('');
   protected searchText = '';
   protected customerText = '';
   protected searchOpen = false;
@@ -1278,12 +1284,41 @@ export class PosComponent implements OnInit, OnDestroy, HasUnsavedChanges {
 
   // ---------------------------------------------------------------- carrito
 
+  /** Al escribir: si parece un nombre, la cuadrícula filtra; un código (solo números) no la mueve (decisión 384). */
+  codeChanged(value: string): void {
+    this.typed.set(looksLikeName(value) ? value.trim() : '');
+  }
+
+  /** Esc en el campo con un nombre escrito: lo borra y vuelve la cuadrícula; sin nada escrito, Esc cancela la venta. */
+  clearTyped(event: Event): void {
+    if (this.code.trim()) {
+      event.stopPropagation();
+      this.code = '';
+      this.typed.set('');
+    }
+  }
+
   scan(): void {
+    const text = this.code.trim();
+    if (looksLikeName(text) && this.session()) {
+      // Decisión 384: un nombre escrito agrega el producto si es el único (o su SKU exacto); si hay varios, se elige.
+      const choice = pickFromMatches(this.grid()?.searchMatches(text) ?? null, text);
+      if (choice.kind === 'add') {
+        this.pickProduct(choice.product);
+        return;
+      }
+      if (choice.kind === 'choose') {
+        this.messages.add({ severity: 'info', summary: 'Elige el producto',
+          detail: `Hay ${choice.count} productos con "${text}". Toca el que es en la lista.` });
+        return;
+      }
+    }
     const parsed = parseScan(this.code);
     if (!parsed || !this.session()) {
       return;
     }
     this.code = '';
+    this.typed.set('');
     if (this.offline()) {
       this.scanOffline(parsed.code, parsed.quantity);
       return;
@@ -1305,8 +1340,11 @@ export class PosComponent implements OnInit, OnDestroy, HasUnsavedChanges {
           const notFound = error instanceof HttpErrorResponse && error.status === 404;
           this.messages.add({
             severity: 'warn',
-            summary: notFound ? 'Código no encontrado' : 'No se pudo agregar',
-            detail: notFound ? `"${parsed.code}". Usa F2 para buscar por nombre.` : problemMessage(error),
+            summary: notFound ? (looksLikeName(parsed.code) ? 'Producto no encontrado' : 'Código no encontrado') : 'No se pudo agregar',
+            detail: notFound
+              ? (looksLikeName(parsed.code) ? `No hay productos con "${parsed.code}". Revisa cómo está escrito.`
+                : `"${parsed.code}". Si no tiene código, escribe su nombre.`)
+              : problemMessage(error),
           });
           this.focusScanner();
         },
@@ -1331,7 +1369,7 @@ export class PosComponent implements OnInit, OnDestroy, HasUnsavedChanges {
         severity: 'warn',
         summary: 'Sin conexión',
         detail: this.offlineCatalog.ready()
-          ? `"${code}" no está en la copia del catálogo de este equipo. Usa F2 para buscar por nombre.`
+          ? `"${code}" no está en la copia del catálogo de este equipo. Si no tiene código, escribe su nombre.`
           : 'Este equipo aún no tiene la copia del catálogo: se baja sola la próxima vez que haya internet.',
       });
       this.focusScanner();
@@ -1614,6 +1652,11 @@ export class PosComponent implements OnInit, OnDestroy, HasUnsavedChanges {
 
   /** Desde la cuadrícula o la búsqueda: el precio lo calcula el servidor para el cliente de la venta. */
   pickProduct(product: Product): void {
+    // Con un nombre escrito, al agregar se limpia el campo y la cuadrícula vuelve a su pestaña (decisión 384).
+    if (this.typed()) {
+      this.code = '';
+      this.typed.set('');
+    }
     this.addById(product.id);
   }
 
