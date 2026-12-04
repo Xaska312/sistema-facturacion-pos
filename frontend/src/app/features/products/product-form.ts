@@ -132,3 +132,23 @@ export function skuFromName(name: string): string {
     .join('-')
     .slice(0, 40);
 }
+
+/**
+ * El campo "Código de barras" de arriba en un producto nuevo (decisión 388) maneja el primer código de la lista: lo
+ * crea al escribir, lo cambia y lo quita si se borra. Los demás códigos se ven en "Más opciones".
+ */
+export function applyFirstBarcode(fb: FormBuilder, form: ProductForm, value: string | null): void {
+  const code = (value ?? '').trim();
+  const barcodes = form.controls.barcodes;
+  const first = barcodes.at(0);
+  if (!first) {
+    if (code) {
+      barcodes.push(barcodeGroup(fb, code, '', false));
+    }
+  } else if (code) {
+    first.controls.barcode.setValue(code);
+  } else {
+    barcodes.removeAt(0);
+  }
+  form.markAsDirty();
+}

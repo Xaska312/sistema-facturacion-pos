@@ -614,12 +614,12 @@
   "steps": [
    "Ve a Productos y toca \"Nuevo producto\".",
    "Escribe el nombre y el precio de venta. Si quieres saber cuánto ganas, escribe también el costo como te lo cobra el proveedor (con IVA): la app le quita el IVA y te muestra cuánto ganas por unidad, el porcentaje sobre el costo y el margen.",
-   "Escanea el código de barras del empaque. Si no tiene, toca \"Generar código interno\".",
-   "Guarda. El código interno (SKU) se crea solo con el nombre si lo dejas vacío.",
+   "Pasa el lector por el código de barras del empaque, en el campo \"Código de barras\". Si no tiene, déjalo vacío: al vender lo buscas por el nombre.",
+   "Guarda. El impuesto (IVA 19 %), la unidad y el código interno (SKU) quedan listos solos.",
    "Te preguntamos si quieres registrar cuántas unidades tienes: di que sí y escribe la cantidad."
   ],
   "tips": [
-   "En \"Más opciones\" están las presentaciones (vender por caja de 24, con su código y precio) y los precios de otras listas.",
+   "En \"Más opciones\" están el impuesto, la unidad, el código interno, el control de existencias, el precio libre, otros códigos de barras (\"Generar código interno\"), las presentaciones (caja de 24) y los precios de otras listas.",
    "En Ajustes indica si tus precios ya incluyen el IVA (\"Los precios incluyen impuestos\").",
    "Desactivar un producto lo oculta del punto de venta sin borrar su historia; puedes volver a activarlo. \"Eliminar\" lo quita para siempre de las listas y libera su SKU y su código de barras; las ventas anteriores lo conservan."
   ],
@@ -701,7 +701,7 @@
   "title": "Ficha del medicamento (droguerías)",
   "summary": "Con el módulo Medicamentos, cada producto lleva su ficha: tipo de producto, registro sanitario INVIMA, CUM, principio activo y condición de venta. Es lo que revisa la Secretaría de Salud en la visita.",
   "steps": [
-   "Entra a Productos → Nuevo producto (o abre uno que ya tienes).",
+   "Entra a Productos → Nuevo producto (o abre uno que ya tienes). En uno nuevo, el impuesto y los demás datos están en \"Más opciones\".",
    "En \"Ficha del medicamento\", busca en el catálogo del INVIMA por nombre, principio activo o CUM y toca la presentación que vendes (revisa que sea la misma caja). Se llenan el registro, el CUM, el principio activo, la forma y el ATC; en un producto nuevo también el nombre y el impuesto Excluido.",
    "Elige la condición de venta: bajo fórmula médica, venta libre, control especial o monopolio del Estado. Si no estás seguro, déjalo bajo fórmula: el catálogo del INVIMA no trae este dato.",
    "Marca si necesita nevera y si se puede vender por unidad (sobres o blíster con su lote y vencimiento). Medicamentos, fitoterapéuticos y dispositivos médicos controlan lotes y vencimientos siempre; en los demás tipos márcalo si lo quieres.",

@@ -12,7 +12,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { priceFor } from './catalog-text';
 import { netCost, profitOf, shownCost } from '../../shared/cost-tax';
 import { formatCop } from '../../shared/money';
-import { barcodeGroup, conversionGroup, fillForm, listPriceGroup, productForm, skuFromName, toInput } from './product-form';
+import { applyFirstBarcode, barcodeGroup, conversionGroup, fillForm, listPriceGroup, productForm, skuFromName, toInput } from './product-form';
 import { ConfirmService } from '../../shared/confirm';
 import { PageHeaderComponent } from '../../shared/page-header.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
@@ -70,6 +70,19 @@ import { MedicineSectionComponent } from './medicine-section.component';
             <input appInput appPesos="2" formControlName="salePrice" />
             <small class="text-muted">{{ formatCop(form.controls.salePrice.value) }} por {{ unitCode(form.controls.baseUnitId.value) }}</small>
           </label>
+          <!-- Decisión 388: en un producto nuevo el código de barras va arriba, en un solo campo; la lista completa, en "Más opciones". -->
+          @if (!showAll()) {
+            <label class="flex flex-col gap-1">
+              <span class="text-sm font-medium">Código de barras (opcional)</span>
+              <input appInput class="font-mono" [ngModel]="firstBarcode()" [ngModelOptions]="{ standalone: true }"
+                     (ngModelChange)="setFirstBarcode($event)" placeholder="Pasa el lector por el empaque" />
+              @if (firstBarcodeInvalid()) {
+                <small class="text-danger">Solo letras, números, punto o guion (máximo 48).</small>
+              } @else {
+                <small class="text-muted">¿No tiene código? Déjalo vacío: al vender lo buscas por el nombre.</small>
+              }
+            </label>
+          }
           <label class="flex flex-col gap-1">
             <span class="text-sm font-medium">Costo (lo que te cuesta a ti){{ costTaxed() ? ', con IVA' : '' }}</span>
             <!-- Decisión 348: se escribe como lo da el proveedor (con IVA); se guarda sin IVA. -->
@@ -108,15 +121,17 @@ import { MedicineSectionComponent } from './medicine-section.component';
               </small>
             }
           </label>
-          <label class="flex flex-col gap-1">
-            <span class="text-sm font-medium">Impuesto</span>
-            <select formControlName="taxId" class="border rounded px-2 py-2">
-              @for (t of activeTaxes(); track t.id) {
-                <option [value]="t.id">{{ t.name }}</option>
-              }
-            </select>
-            <small class="text-muted">¿No sabes? La mayoría de productos llevan IVA 19 %.</small>
-          </label>
+          @if (showAll()) {
+            <label class="flex flex-col gap-1">
+              <span class="text-sm font-medium">Impuesto</span>
+              <select formControlName="taxId" class="border rounded px-2 py-2">
+                @for (t of activeTaxes(); track t.id) {
+                  <option [value]="t.id">{{ t.name }}</option>
+                }
+              </select>
+              <small class="text-muted">¿No sabes? La mayoría de productos llevan IVA 19 %.</small>
+            </label>
+          }
           <label class="flex flex-col gap-1">
             <span class="text-sm font-medium">Categoría (opcional)</span>
             <select formControlName="categoryId" class="border rounded px-2 py-2">
@@ -135,39 +150,41 @@ import { MedicineSectionComponent } from './medicine-section.component';
               </span>
             }
           </label>
-          <label class="flex flex-col gap-1">
-            <span class="text-sm font-medium">Se vende por</span>
-            <select formControlName="baseUnitId" class="border rounded px-2 py-2">
-              @for (u of activeUnits(); track u.id) {
-                <option [value]="u.id">{{ u.code }} — {{ u.name }}</option>
-              }
-            </select>
-          </label>
-          <label class="flex flex-col gap-1">
-            <span class="text-sm font-medium">Código interno (SKU)</span>
-            <input appInput formControlName="sku" class="uppercase"
-                   [placeholder]="isNew() ? 'Se crea solo con el nombre' : ''" />
-            <small class="text-muted">Para encontrarlo rápido. Si lo dejas vacío, lo creamos con el nombre.</small>
-          </label>
-          <label class="flex items-start gap-2 md:mt-6">
-            <input type="checkbox" formControlName="trackInventory" class="mt-1" />
-            <span>Llevar control de existencias
-              <small class="block text-muted">Desmárcalo para servicios o cosas que no cuentas (bolsas, domicilios).</small>
-            </span>
-          </label>
-          @if (!product()?.modelId) {
-            <label class="flex items-start gap-2">
-              <input type="checkbox" formControlName="openPrice" class="mt-1" />
-              <span>Precio libre: pedir el precio al vender
-                <small class="block text-muted">Para impresiones, anillados o servicios que cambian de precio. Al venderlo
-                  escribes cuánto cobras; el precio de arriba queda como sugerido.</small>
+          @if (showAll()) {
+            <label class="flex flex-col gap-1">
+              <span class="text-sm font-medium">Se vende por</span>
+              <select formControlName="baseUnitId" class="border rounded px-2 py-2">
+                @for (u of activeUnits(); track u.id) {
+                  <option [value]="u.id">{{ u.code }} — {{ u.name }}</option>
+                }
+              </select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="text-sm font-medium">Código interno (SKU)</span>
+              <input appInput formControlName="sku" class="uppercase"
+                     [placeholder]="isNew() ? 'Se crea solo con el nombre' : ''" />
+              <small class="text-muted">Para encontrarlo rápido. Si lo dejas vacío, lo creamos con el nombre.</small>
+            </label>
+            <label class="flex items-start gap-2 md:mt-6">
+              <input type="checkbox" formControlName="trackInventory" class="mt-1" />
+              <span>Llevar control de existencias
+                <small class="block text-muted">Desmárcalo para servicios o cosas que no cuentas (bolsas, domicilios).</small>
               </span>
             </label>
+            @if (!product()?.modelId) {
+              <label class="flex items-start gap-2">
+                <input type="checkbox" formControlName="openPrice" class="mt-1" />
+                <span>Precio libre: pedir el precio al vender
+                  <small class="block text-muted">Para impresiones, anillados o servicios que cambian de precio. Al venderlo
+                    escribes cuánto cobras; el precio de arriba queda como sugerido.</small>
+                </span>
+              </label>
+            }
+            <label class="flex flex-col gap-1 md:col-span-2">
+              <span class="text-sm font-medium">Descripción (opcional)</span>
+              <textarea formControlName="description" rows="2" class="border rounded px-2 py-2"></textarea>
+            </label>
           }
-          <label class="flex flex-col gap-1 md:col-span-2">
-            <span class="text-sm font-medium">Descripción (opcional)</span>
-            <textarea formControlName="description" rows="2" class="border rounded px-2 py-2"></textarea>
-          </label>
         </section>
 
         @if (medicinesOn()) {
@@ -175,48 +192,55 @@ import { MedicineSectionComponent } from './medicine-section.component';
         }
 
         <!-- Códigos de barras -->
-        <section class="card p-4 flex flex-col gap-2">
-          <header class="flex items-center justify-between">
-            <div>
-              <h2 class="font-bold tracking-tight">Códigos de barras</h2>
-              <p class="text-xs text-muted">Escanea aquí el código del empaque. Si no tiene, toca "Generar código interno".</p>
-            </div>
-            @if (editable()) {
-              <span class="flex gap-2">
-                <app-button label="Generar código interno" size="small" [text]="true" [loading]="generating()"
-                          (clicked)="generateBarcode()" />
-                <app-button label="Agregar" size="small" [text]="true" (clicked)="addBarcode()" />
-              </span>
-            }
-          </header>
-          @for (group of form.controls.barcodes.controls; track group; let i = $index) {
-            <div [formGroup]="group" class="grid grid-cols-12 gap-2 items-end">
-              <label class="col-span-5 flex flex-col gap-1">
-                <span class="text-xs">Código {{ group.controls.internal.value ? '(interno)' : '' }}</span>
-                <input appInput formControlName="barcode" class="font-mono" [readonly]="group.controls.internal.value" />
-              </label>
-              <label class="col-span-5 flex flex-col gap-1">
-                <span class="text-xs">Identifica</span>
-                <select formControlName="unitId" class="border rounded px-2 py-2">
-                  <option value="">{{ unitCode(form.controls.baseUnitId.value) }} (unidad base)</option>
-                  @for (c of form.controls.conversions.controls; track c) {
-                    @if (c.controls.unitId.value) {
-                      <option [value]="c.controls.unitId.value">{{ unitCode(c.controls.unitId.value) }}</option>
-                    }
-                  }
-                </select>
-              </label>
+        @if (showAll()) {
+          <section class="card p-4 flex flex-col gap-2">
+            <header class="flex items-center justify-between">
+              <div>
+                <h2 class="font-bold tracking-tight">Códigos de barras</h2>
+                <p class="text-xs text-muted">Escanea aquí el código del empaque. Si no tiene, toca "Generar código interno".</p>
+              </div>
               @if (editable()) {
-                <app-button class="col-span-2" label="Quitar" size="small" [text]="true" severity="danger"
-                          (clicked)="removeRow(form.controls.barcodes, i)" />
+                <span class="flex gap-2">
+                  <app-button label="Generar código interno" size="small" [text]="true" [loading]="generating()"
+                            (clicked)="generateBarcode()" />
+                  <app-button label="Agregar" size="small" [text]="true" (clicked)="addBarcode()" />
+                </span>
               }
-            </div>
-          } @empty {
-            <p class="text-sm text-muted">Sin códigos. En la venta se podrá buscar por nombre o SKU.</p>
-          }
-        </section>
+            </header>
+            @for (group of form.controls.barcodes.controls; track group; let i = $index) {
+              <div [formGroup]="group" class="grid grid-cols-12 gap-2 items-end">
+                <label class="col-span-5 flex flex-col gap-1">
+                  <span class="text-xs">Código {{ group.controls.internal.value ? '(interno)' : '' }}</span>
+                  <input appInput formControlName="barcode" class="font-mono" [readonly]="group.controls.internal.value" />
+                </label>
+                <label class="col-span-5 flex flex-col gap-1">
+                  <span class="text-xs">Identifica</span>
+                  <select formControlName="unitId" class="border rounded px-2 py-2">
+                    <option value="">{{ unitCode(form.controls.baseUnitId.value) }} (unidad base)</option>
+                    @for (c of form.controls.conversions.controls; track c) {
+                      @if (c.controls.unitId.value) {
+                        <option [value]="c.controls.unitId.value">{{ unitCode(c.controls.unitId.value) }}</option>
+                      }
+                    }
+                  </select>
+                </label>
+                @if (editable()) {
+                  <app-button class="col-span-2" label="Quitar" size="small" [text]="true" severity="danger"
+                            (clicked)="removeRow(form.controls.barcodes, i)" />
+                }
+              </div>
+            } @empty {
+              <p class="text-sm text-muted">Sin códigos. En la venta se podrá buscar por nombre o SKU.</p>
+            }
+          </section>
+        }
 
-        @if (showAdvanced()) {
+        @if (!showAll()) {
+          <button type="button" class="self-start text-sm text-brand font-medium hover:underline min-h-10" (click)="openMore()">
+            <i class="pi pi-angle-down text-xs" aria-hidden="true"></i> Más opciones: impuesto, unidad, código interno,
+            existencias, presentaciones y otras listas de precios
+          </button>
+        } @else if (showAdvanced()) {
           <!-- Presentaciones -->
           <section class="card p-4 flex flex-col gap-2">
             <header class="flex items-center justify-between">
@@ -419,6 +443,8 @@ export class ProductEditorComponent implements OnInit, HasUnsavedChanges {
   protected readonly generating = signal(false);
   /** Presentaciones y otras listas de precios: escondidas al empezar (fase de arranque), visibles si el producto las usa. */
   protected readonly showAdvanced = signal(false);
+  /** Producto nuevo: "Más opciones" abierto (decisión 388). Al editar se ve todo. */
+  protected readonly moreOpen = signal(false);
   protected readonly isNew = computed(() => !this.id());
   protected readonly activeCategories = computed(() => this.categories().filter((c) => c.active));
   protected readonly activeUnits = computed(() => this.units().filter((u) => u.active));
@@ -593,6 +619,34 @@ export class ProductEditorComponent implements OnInit, HasUnsavedChanges {
       },
       error: () => this.generating.set(false),
     });
+  }
+
+  /**
+   * ¿Se ven todos los campos? Al editar, siempre; en uno nuevo, al abrir "Más opciones", o si un campo escondido
+   * quedó sin llenar (el botón Guardar no debe quedar apagado sin que se vea por qué).
+   */
+  protected showAll(): boolean {
+    const c = this.form.controls;
+    return !this.isNew() || this.moreOpen() || c.taxId.invalid || c.baseUnitId.invalid || c.barcodes.length > 1;
+  }
+
+  protected openMore(): void {
+    this.moreOpen.set(true);
+    this.showAdvanced.set(true);
+  }
+
+  protected firstBarcode(): string {
+    return this.form.controls.barcodes.at(0)?.controls.barcode.value ?? '';
+  }
+
+  protected firstBarcodeInvalid(): boolean {
+    const barcodes = this.form.controls.barcodes;
+    return barcodes.length > 0 && barcodes.at(0).invalid;
+  }
+
+  /** El campo de arriba maneja el primer código (decisión 388). */
+  protected setFirstBarcode(value: string): void {
+    applyFirstBarcode(this.fb, this.form, value);
   }
 
   /**

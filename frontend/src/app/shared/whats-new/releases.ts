@@ -12,11 +12,11 @@ export interface Release {
 export const RELEASES: readonly Release[] = [
   {
     id: '2026-12-05',
-    title: 'Busca por nombre al vender',
+    title: 'Más fácil de usar',
     items: [
       'En Vender escribe el nombre del producto en el campo grande (por ejemplo "arroz"): la lista muestra solo lo que coincide.',
       'Si hay uno solo, Enter lo agrega. El lector de código de barras funciona igual que siempre.',
-      'Crear un negocio nuevo ahora pide solo el nombre y el tipo de negocio.',
+      'Un producto nuevo pide solo nombre, precio y código de barras; lo demás está en "Más opciones".',
       'En Inicio ves arriba cuánto vendiste y cuánto ganaste hoy, sin entrar a Reportes.',
     ],
   },
