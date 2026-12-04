@@ -1567,7 +1567,9 @@ export const MANUAL: readonly ManualChapter[] = [
         title: 'Tablero del inicio',
         summary: 'Ventas, utilidad, medios de pago y productos más vendidos del periodo, con alertas de existencias.',
         tips: [
+          'En el botón grande de arriba ves lo de hoy: "Hoy: vendiste $X · ganaste $Y". La ganancia sale cuando tus productos tienen costo.',
           'Cambia el periodo (hoy, 7 días, mes…) y la sucursal arriba.',
+          'Las gráficas aparecen desde la primera venta, y Fiados y Pedidos salen arriba solo si los usas.',
           'Quien no ve reportes (por ejemplo, un cajero) ve en el inicio sus propias ventas del día.',
         ],
       },

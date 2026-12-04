@@ -17,6 +17,7 @@ export const RELEASES: readonly Release[] = [
       'En Vender escribe el nombre del producto en el campo grande (por ejemplo "arroz"): la lista muestra solo lo que coincide.',
       'Si hay uno solo, Enter lo agrega. El lector de código de barras funciona igual que siempre.',
       'Crear un negocio nuevo ahora pide solo el nombre y el tipo de negocio.',
+      'En Inicio ves arriba cuánto vendiste y cuánto ganaste hoy, sin entrar a Reportes.',
     ],
   },
   {

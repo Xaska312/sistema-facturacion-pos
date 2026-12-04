@@ -19,7 +19,7 @@ export const SCREEN_HELP: Readonly<Record<string, HelpTopic>> = {
     manual: 'tablero',
     title: 'Inicio',
     tips: [
-      'Los botones de arriba llevan a lo que más usas: vender, tu caja y los reportes.',
+      'En el botón grande ves cuánto vendiste y cuánto ganaste hoy; los demás llevan a lo que más usas.',
       'Si eres el dueño, la lista de primeros pasos te guía hasta tu primera venta.',
       'En el tablero cambia el periodo (hoy, 7 días, mes…) y la sucursal; el enlace se puede compartir.',
       'Las alertas de existencias te avisan qué productos reponer.',

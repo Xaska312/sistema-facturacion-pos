@@ -7,6 +7,7 @@ import { CreditApi } from '../../core/api/credit.api';
 import { InventoryApi } from '../../core/api/inventory.api';
 import { OrdersApi } from '../../core/api/orders.api';
 import { ReportsApi } from '../../core/api/reports.api';
+import { SalesApi } from '../../core/api/sales.api';
 import { AuthService } from '../../core/auth/auth.service';
 import { XIconComponent } from '../../shared/icons/xicon.component';
 import { XIconName } from '../../shared/icons/xicons';
@@ -23,6 +24,7 @@ import { MENU, isFloorOnly } from './menu';
 import { DigestCardComponent } from '../ai/digest-card.component';
 import { AskaTeaserComponent } from '../ai/aska-teaser.component';
 import { HeaderReminderComponent } from '../settings/header-reminder.component';
+import { TodayFigures, profitOrNull, todayHeadline, usesCredit, usesOrders } from './home-today';
 
 /** Dato de una baldosa del inicio (se llena cuando llega su consulta; si falla, no aparece). */
 interface Tile {
@@ -61,7 +63,7 @@ export function glyphFor(route: string): XIconName {
           <span>
             <span class="block text-base hero-soft">{{ title }}</span>
             <span class="block text-5xl md:text-6xl font-extrabold tracking-tight leading-none">{{ h.label }}</span>
-            <span class="block mt-2 hero-soft">{{ todayLine() ?? h.hint }}</span>
+            <span class="block mt-2 text-lg font-bold" [class.hero-soft]="!todayLine()">{{ todayLine() ?? h.hint }}</span>
           </span>
         </a>
         @for (t of tiles(); track t.route) {
@@ -88,8 +90,10 @@ export function glyphFor(route: string): XIconName {
 
     <app-first-steps class="block mb-5" />
 
-    <!-- Decisión 354: lo nuevo desde la última vez. -->
-    <app-whats-new-card class="block mb-5 empty:hidden" />
+    <!-- Decisión 354: lo nuevo desde la última vez. El primer día (sin ventas aún) no se muestra: decisión 387. -->
+    @if (hasSales() !== false) {
+      <app-whats-new-card class="block mb-5 empty:hidden" />
+    }
 
     <!-- Lo que hiciste con Aska el mes pasado (decisión 309): al dueño, los primeros 7 días del mes. -->
     @if (auth.hasPermission('settings:manage')) {
@@ -110,17 +114,22 @@ export function glyphFor(route: string): XIconName {
     <!-- Gastos fijos vencidos o de esta semana (decisión 321); no ocupa espacio si no hay. -->
     <app-recurring-alert class="block mb-5 empty:hidden" />
     <!-- Decisión 331: invitar al dueño a escribir el encabezado de sus documentos. -->
-    <app-header-reminder class="block mb-5 empty:hidden" />
+    @if (hasSales() !== false) {
+      <app-header-reminder class="block mb-5 empty:hidden" />
+    }
 
     <!-- Droguería: temperatura de la mañana o de la tarde por registrar (decisión 287). -->
     <app-quality-alert class="block mb-5 empty:hidden" />
 
     <!-- Las gráficas (Chart.js) se cargan aparte, después de pintar la página. -->
+    <!-- Decisión 387: sin ninguna venta todavía, las gráficas saldrían vacías; se muestran desde la primera venta. -->
     @if (auth.hasPermission('reports:read')) {
-      @defer {
-        <app-dashboard />
-      } @placeholder (minimum 200ms) {
-        <div class="card p-4 mb-4"><app-skeleton height="20rem" /></div>
+      @if (hasSales() !== false) {
+        @defer {
+          <app-dashboard />
+        } @placeholder (minimum 200ms) {
+          <div class="card p-4 mb-4"><app-skeleton height="20rem" /></div>
+        }
       }
     } @else {
       <div class="flex flex-col gap-4 mb-4">
@@ -207,20 +216,17 @@ export class HomeComponent {
   protected readonly others = computed(() => this.actions().slice(1));
   protected readonly glyph = glyphFor;
 
-  private readonly today = signal<{ total: number; count: number } | null>(null);
+  private readonly sales = inject(SalesApi);
+  private readonly today = signal<TodayFigures | null>(null);
+  /** ¿El negocio ya vendió alguna vez? null mientras no se sabe (o sin permiso): entonces se muestra todo. */
+  protected readonly hasSales = signal<boolean | null>(null);
   private readonly creditDue = signal<Tile | null>(null);
   private readonly ordersToday = signal<Tile | null>(null);
   private readonly lowStock = signal<Tile | null>(null);
   protected readonly tiles = computed(() =>
     [this.creditDue(), this.ordersToday(), this.lowStock()].filter((t): t is Tile => t !== null));
 
-  protected readonly todayLine = computed(() => {
-    const t = this.today();
-    if (!t) {
-      return null;
-    }
-    return t.count === 0 ? 'Aún no hay ventas hoy' : `Hoy vas en ${formatCop(t.total)} · ${t.count} ${t.count === 1 ? 'venta' : 'ventas'}`;
-  });
+  protected readonly todayLine = computed(() => todayHeadline(this.today()));
 
   constructor() {
     const can = (p: string) => this.auth.hasPermission(p);
@@ -229,20 +235,37 @@ export class HomeComponent {
       void inject(Router).navigate(['/app/mesas'], { replaceUrl: true });
       return;
     }
-    if (can('sales:read')) {
-      this.reports.myDay().subscribe({ next: (d) => this.today.set({ total: d.total, count: d.salesCount }), error: () => undefined });
+    // Quien ve reportes ve lo de todo el negocio y la ganancia (decisión 387); el cajero, lo suyo.
+    if (can('reports:read')) {
+      this.reports.summary({ from: null, to: null, branchId: null, sellerId: null }).subscribe({
+        next: (s) => this.dayLoaded({ total: s.total, count: s.salesCount, profit: profitOrNull(s) }),
+        error: () => undefined,
+      });
+    } else if (can('sales:read')) {
+      this.reports.myDay().subscribe({
+        next: (d) => this.dayLoaded({ total: d.total, count: d.salesCount, profit: null }),
+        error: () => undefined,
+      });
     }
     if (can('credit:read')) {
       this.credit.summary().subscribe({
-        next: (s) => this.creditDue.set({ route: '/app/fiados', glyph: 'credit', label: 'Por cobrar en fiados',
-          value: formatCop(s.totalBalance), hint: s.customers === 1 ? '1 cliente' : `${s.customers} clientes` }),
+        next: (s) => {
+          if (usesCredit(s)) {
+            this.creditDue.set({ route: '/app/fiados', glyph: 'credit', label: 'Por cobrar en fiados',
+              value: formatCop(s.totalBalance), hint: s.customers === 1 ? '1 cliente' : `${s.customers} clientes` });
+          }
+        },
         error: () => undefined,
       });
     }
     if (can('orders:read')) {
       this.orders.summary(true).subscribe({
-        next: (s) => this.ordersToday.set({ route: '/app/pedidos', glyph: 'orders', label: 'Pedidos para hoy',
-          value: String(s.dueToday), hint: s.overdue > 0 ? `${s.overdue} atrasados` : `${s.open} por entregar` }),
+        next: (s) => {
+          if (usesOrders(s)) {
+            this.ordersToday.set({ route: '/app/pedidos', glyph: 'orders', label: 'Pedidos para hoy',
+              value: String(s.dueToday), hint: s.overdue > 0 ? `${s.overdue} atrasados` : `${s.open} por entregar` });
+          }
+        },
         error: () => undefined,
       });
     }
@@ -250,6 +273,21 @@ export class HomeComponent {
       this.inventory.alerts(null).subscribe({
         next: (list) => this.lowStock.set({ route: '/app/inventario', glyph: 'stock', label: 'Por agotarse',
           value: String(list.length), hint: list.length === 0 ? 'Todo en orden' : list.slice(0, 2).map((a) => a.name).join(' · ') }),
+        error: () => undefined,
+      });
+    }
+  }
+
+  /** Con ventas hoy ya se sabe que vendió; si no, se pregunta si hay alguna venta (una sola fila). */
+  private dayLoaded(t: TodayFigures): void {
+    this.today.set(t);
+    if (t.count > 0) {
+      this.hasSales.set(true);
+      return;
+    }
+    if (this.auth.hasPermission('sales:read')) {
+      this.sales.search({ from: null, to: null, status: null, search: null, cashSessionId: null }, 0, 1).subscribe({
+        next: (page) => this.hasSales.set(page.totalElements > 0),
         error: () => undefined,
       });
     }
