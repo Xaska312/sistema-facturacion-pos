@@ -45,7 +45,7 @@ import { HasPermissionDirective } from '../../shared/has-permission.directive';
 import { formatCop, formatQuantity } from '../../shared/money';
 import { BrandingService } from '../../core/theme/branding.service';
 import { ReceiptComponent } from '../../shared/receipt/receipt.component';
-import { ReceiptWidth, loadReceiptWidth, printReceipt, saveReceiptWidth } from '../../shared/receipt/receipt-prefs';
+import { ReceiptWidth, loadReceiptWidth, printReceipt } from '../../shared/receipt/receipt-prefs';
 import { CashDrawerService } from '../../core/printing/cash-drawer.service';
 import { receiptBytes, saleDate } from '../../core/printing/escpos';
 import { printableLogo } from '../../core/printing/printable-logo';
@@ -652,11 +652,6 @@ const STOCK_PAGES = 5;
       }
       <ng-template #footer>
         <div class="w-full flex flex-wrap items-center gap-2">
-          <select class="h-11 border rounded-lg px-2 text-sm" aria-label="Ancho del tiquete" [ngModel]="width()"
-                  (ngModelChange)="setWidth($event)">
-            <option [ngValue]="80">80 mm</option>
-            <option [ngValue]="58">58 mm</option>
-          </select>
           <app-button label="Imprimir tiquete" icon="pi pi-print" severity="secondary" [outlined]="true" styleClass="min-h-11"
                     (clicked)="print()" />
           @if (lastSale(); as sale) {
@@ -2455,12 +2450,6 @@ export class PosComponent implements OnInit, OnDestroy, HasUnsavedChanges {
   protected readonly grandChange = grandChange;
   protected splitText(sale: Sale): string {
     return (sale.together ?? []).map((p) => `${p.splitLabel} ${this.cop(p.total)}`).join(' · ');
-  }
-
-  setWidth(value: ReceiptWidth | string): void {
-    const width: ReceiptWidth = Number(value) === 58 ? 58 : 80;
-    this.width.set(width);
-    saveReceiptWidth(width);
   }
 
   /** La primera vez que este usuario ve la pantalla de venta (con la caja abierta) en este equipo. */
