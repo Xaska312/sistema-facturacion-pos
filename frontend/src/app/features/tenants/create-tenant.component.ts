@@ -10,9 +10,8 @@ import { BusinessType, CreateTenantRequest } from '../../core/api/api.models';
 import { AuthService } from '../../core/auth/auth.service';
 import { problemMessage } from '../../core/errors/problem';
 import { VerifyEmailBannerComponent } from '../auth/verify-email-banner.component';
-import { slugify } from './slugify';
+import { businessSlug } from './slugify';
 import { AuthLayoutComponent } from '../../shared/layout/auth-layout.component';
-import { businessTypeInfo } from '../../shared/business-types';
 import { BusinessTypePickerComponent } from '../../shared/business-type-picker.component';
 import { BillingApi, BillingPlan } from '../../core/api/billing.api';
 import { formatCop } from '../../shared/money';
@@ -40,8 +39,9 @@ export function isActivationCodeRequired(error: unknown): boolean {
 }
 
 /**
- * Asistente de creación de negocio en dos pasos: datos del negocio y confirmación. El tipo (Fase 12a, decisión 267)
- * se elige aquí: Comercio, Servicios, Restaurante o Droguería (decisión 287). Se cambia después en Ajustes.
+ * Crear el negocio en un solo paso (decisión 385): nombre y tipo (Comercio, Servicios, Restaurante o Droguería,
+ * decisiones 267 y 287). La prueba gratis va por defecto; pagar ya, el código de activación, el de invitación y la
+ * razón social quedan detrás de un enlace. El identificador sale del nombre.
  */
 @Component({
   selector: 'app-create-tenant',
@@ -59,28 +59,39 @@ export function isActivationCodeRequired(error: unknown): boolean {
     <app-auth-layout width="lg">
       <section class="card p-6 sm:p-8 flex flex-col gap-4">
         <header>
-          <p class="text-xs font-bold uppercase tracking-wider text-brand">Paso {{ step() }} de 2</p>
-          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Crear negocio</h1>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Crea tu negocio</h1>
+          <p class="text-sm text-muted mt-1">Solo el nombre y qué vendes. Lo demás lo cambias después en Ajustes.</p>
         </header>
 
         <app-verify-email-banner />
 
-        <form [formGroup]="form" class="flex flex-col gap-4">
-          @if (step() === 1) {
-            <label class="flex flex-col gap-1">
-              <span class="text-sm font-medium">Nombre comercial</span>
-              <input appInput formControlName="tradeName" (input)="suggestSlug()" />
-            </label>
-            <label class="flex flex-col gap-1">
-              <span class="text-sm font-medium">Razón social</span>
-              <input appInput formControlName="legalName" />
-            </label>
-            <label class="flex flex-col gap-1">
-              <span class="text-sm font-medium">Identificador</span>
-              <input appInput formControlName="slug" (input)="slugTouched = true" />
-              <small class="text-muted">Minúsculas, números y "_" (3 a 41). No se puede cambiar después.</small>
-            </label>
-            <!-- Cómo empezar (decisión 303): prueba gratis, pagar ya con Bre-B o con un código de activación. -->
+        <form [formGroup]="form" class="flex flex-col gap-4" (ngSubmit)="create()">
+          <label class="flex flex-col gap-1">
+            <span class="text-sm font-medium">Nombre del negocio</span>
+            <input appInput formControlName="tradeName" placeholder="Ej.: Minimercado La Esquina" />
+            <small class="text-muted">El que ven tus clientes; sale en el tiquete.</small>
+          </label>
+          <div class="flex flex-col gap-2">
+            <span id="type-label" class="text-sm font-medium">¿Qué tipo de negocio es?</span>
+            <app-business-type-picker [value]="type()" labelledBy="type-label" (pick)="type.set($event.code)" />
+          </div>
+
+          <!-- Cómo empezar (decisión 303): la prueba gratis va por defecto; pagar o el código, si los pide (decisión 385). -->
+          @if (trialAvailable() && mode() === 'trial' && !moreOpen()) {
+            <p class="start start-on text-sm" role="note">
+              <span><span class="flex flex-wrap items-center gap-2 font-semibold">Empiezas con {{ trialDays() }} días gratis
+                  <span class="free-tag">Hoy pagas $0</span></span>
+                <span class="block text-xs text-muted">Con todo incluido, sin tarjeta. Al terminar decides si pagas.</span>
+                @if (chosenPlanName(); as plan) {
+                  <span class="block text-xs text-success mt-1">Elegiste el plan {{ plan }}: lo pruebas gratis y lo pagas solo si te sirve.</span>
+                }</span>
+            </p>
+          }
+          @if (!moreOpen()) {
+            <button type="button" class="self-start text-sm text-brand hover:underline" (click)="moreOpen.set(true)">
+              Tengo un código, quiero pagar ya o escribir la razón social
+            </button>
+          } @else {
             <fieldset class="flex flex-col gap-2">
               <legend class="text-sm font-medium mb-1">¿Cómo quieres empezar?</legend>
               @if (!trialAvailable()) {
@@ -93,11 +104,7 @@ export function isActivationCodeRequired(error: unknown): boolean {
                   <input type="radio" name="start" [checked]="mode() === 'trial'" (change)="setMode('trial')" />
                   <span><span class="flex flex-wrap items-center gap-2 font-semibold">Probar gratis {{ trialDays() }} días
                       <span class="free-tag">Hoy pagas $0</span></span>
-                    <span class="block text-xs text-muted">Con todo incluido, sin tarjeta. Al terminar decides si pagas; si no, no se cobra nada.</span>
-                    @if (chosenPlanName(); as plan) {
-                      <!-- Decisión 365: quien eligió un plan en "Planes y precios" también empieza gratis. -->
-                      <span class="block text-xs text-success mt-1">Elegiste el plan {{ plan }}: lo pruebas gratis y lo pagas solo si te sirve.</span>
-                    }</span>
+                    <span class="block text-xs text-muted">Con todo incluido, sin tarjeta. Al terminar decides si pagas; si no, no se cobra nada.</span></span>
                 </label>
               }
               <label class="start" [class.start-on]="mode() === 'pay'">
@@ -133,9 +140,6 @@ export function isActivationCodeRequired(error: unknown): boolean {
                        autocomplete="off" [attr.aria-invalid]="activationCodeError() ? true : null" />
               </label>
             }
-            @if (activationCodeError()) {
-              <small class="text-danger font-medium" id="start-error">{{ activationCodeError() }}</small>
-            }
             <!-- Decisión 312: código de invitación (llega en el enlace; se puede escribir). -->
             <label class="flex flex-col gap-1">
               <span class="text-sm font-medium">Código de invitación <span class="text-muted font-normal">(opcional)</span></span>
@@ -148,31 +152,21 @@ export function isActivationCodeRequired(error: unknown): boolean {
                 <small class="text-muted">Te invitaron: en la prueba gratis tienes Aska incluida.</small>
               }
             </label>
-            <div class="flex flex-col gap-2">
-              <span id="type-label" class="text-sm font-medium">Tipo de negocio</span>
-              <app-business-type-picker [value]="type()" labelledBy="type-label" (pick)="type.set($event.code)" />
-              <small class="text-muted">Decide lo que ves en el dock y en el inicio. Lo cambias después en Ajustes.</small>
-            </div>
-            <div class="flex justify-between mt-2">
-              <a routerLink="/negocios" class="self-center text-sm text-muted hover:underline">Cancelar</a>
-              <app-button label="Continuar" [disabled]="form.invalid" (clicked)="step.set(2)" />
-            </div>
-          } @else {
-            <dl class="grid grid-cols-3 gap-2 text-sm">
-              <dt class="text-muted">Nombre</dt><dd class="col-span-2">{{ form.value.tradeName }}</dd>
-              <dt class="text-muted">Razón social</dt><dd class="col-span-2">{{ form.value.legalName }}</dd>
-              <dt class="text-muted">Identificador</dt><dd class="col-span-2 font-mono">{{ form.value.slug }}</dd>
-              <dt class="text-muted">Tipo</dt><dd class="col-span-2">{{ typeLabel() }}</dd>
-              <dt class="text-muted">Empezar</dt><dd class="col-span-2">{{ modeLabel() }}</dd>
-            </dl>
-            <p class="text-sm text-muted">
-              Se creará tu negocio con una sede principal, una caja y los roles por defecto.
-            </p>
-            <div class="flex justify-between mt-2">
-              <app-button label="Atrás" [text]="true" severity="secondary" (clicked)="step.set(1)" />
-              <app-button label="Crear negocio" [loading]="saving()" [disabled]="!verified()" (clicked)="create()" />
-            </div>
+            <label class="flex flex-col gap-1">
+              <span class="text-sm font-medium">Razón social <span class="text-muted font-normal">(opcional)</span></span>
+              <input appInput formControlName="legalName" placeholder="Si la dejas vacía, usamos el nombre del negocio" />
+            </label>
           }
+          @if (activationCodeError()) {
+            <small class="text-danger font-medium" id="start-error">{{ activationCodeError() }}</small>
+          }
+          @if (error()) {
+            <small class="text-danger font-medium" role="alert">{{ error() }}</small>
+          }
+          <div class="flex justify-between mt-2">
+            <a routerLink="/negocios" class="self-center text-sm text-muted hover:underline">Cancelar</a>
+            <app-button type="submit" label="Crear negocio" [loading]="saving()" [disabled]="form.invalid || !verified()" />
+          </div>
         </form>
       </section>
     </app-auth-layout>
@@ -197,23 +191,20 @@ export class CreateTenantComponent {
       ? this.plans().find((p) => p.code === wanted)?.name ?? null : null;
   });
   private readonly startPlan = startPlanFrom(inject(ActivatedRoute).snapshot.queryParamMap);
-  protected readonly modeLabel = computed(() => this.mode() === 'trial' ? `Prueba gratis de ${this.trialDays()} días`
-    : this.mode() === 'pay' ? `Pagar ya: ${this.plans().find((p) => p.code === this.payPlan())?.name ?? ''}` : 'Con código de activación');
 
-  readonly step = signal<1 | 2>(1);
+  /** Opciones menos comunes (pagar ya, código, invitación, razón social), escondidas al empezar (decisión 385). */
+  readonly moreOpen = signal(readReferral() !== '');
+  readonly error = signal<string | null>(null);
   readonly type = signal<BusinessType>('RETAIL');
-  protected readonly typeLabel = computed(() => businessTypeInfo(this.type()).label);
   readonly saving = signal(false);
   readonly activationCodeError = signal<string | null>(null);
 
   /** Sin el correo confirmado el backend no deja crear el negocio (403 EMAIL_NOT_VERIFIED). */
   readonly verified = computed(() => this.auth.user()?.emailVerified !== false);
-  slugTouched = false;
 
   readonly form = inject(FormBuilder).nonNullable.group({
-    tradeName: ['', [Validators.required, Validators.maxLength(200)]],
-    legalName: ['', [Validators.required, Validators.maxLength(200)]],
-    slug: ['', [Validators.required, Validators.pattern(/^[a-z][a-z0-9_]{2,40}$/)]],
+    tradeName: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(200)]],
+    legalName: ['', [Validators.maxLength(200)]],
     activationCode: ['', [Validators.maxLength(40)]],
     referralCode: [readReferral(), [Validators.maxLength(20)]],
   });
@@ -227,6 +218,7 @@ export class CreateTenantComponent {
           this.trialAvailable.set(terms.trialAvailable);
           if (!terms.trialAvailable && this.mode() === 'trial') {
             this.setMode('pay');
+            this.moreOpen.set(true);
           }
         },
         error: () => undefined,
@@ -256,24 +248,27 @@ export class CreateTenantComponent {
     return formatCop(v);
   }
 
-  suggestSlug(): void {
-    if (!this.slugTouched) {
-      this.form.controls.slug.setValue(slugify(this.form.controls.tradeName.value));
+  /**
+   * Crea el negocio en un solo paso (decisión 385). El identificador sale del nombre sin preguntarlo; si ya existe,
+   * se prueba otra vez con unos números al final.
+   */
+  create(attempt = 0): void {
+    if (this.form.invalid || !this.verified() || (this.saving() && attempt === 0)) {
+      return;
     }
-  }
-
-  create(): void {
     this.saving.set(true);
+    this.error.set(null);
     this.activationCodeError.set(null);
     const value = this.form.getRawValue();
     const mode = this.mode();
     const code = mode === 'code' ? value.activationCode.trim() : '';
     const referral = normalizeReferral(value.referralCode);
     this.referralError.set(null);
+    const tradeName = value.tradeName.trim();
     const payload: CreateTenantRequest = {
-      tradeName: value.tradeName,
-      legalName: value.legalName,
-      slug: value.slug,
+      tradeName,
+      legalName: value.legalName.trim() || tradeName,
+      slug: businessSlug(tradeName, attempt === 0 ? '' : String(100 + Math.floor(Math.random() * 900))),
       businessType: this.type(),
       ...(code ? { activationCode: code } : {}),
       ...(mode === 'pay' ? { payNow: true } : {}),
@@ -294,6 +289,11 @@ export class CreateTenantComponent {
           error: () => void this.router.navigate(['/negocios']),
         }),
       error: (err: unknown) => {
+        if (err instanceof HttpErrorResponse && err.status === 409 && attempt < 3) {
+          // El identificador ya lo usa otro negocio: se intenta con otro, sin molestar a la persona.
+          this.create(attempt + 1);
+          return;
+        }
         this.saving.set(false);
         if (isEmailNotVerified(err)) {
           // La sesión decía "confirmado" pero el servidor no: refresca la cuenta para mostrar el aviso.
@@ -303,18 +303,18 @@ export class CreateTenantComponent {
         if (referral && isUnprocessable(err) && /invitaci/i.test(problemMessage(err))) {
           // Decisión 312: el código de invitación no sirve; el aviso va junto al campo.
           this.referralError.set(problemMessage(err));
-          this.step.set(1);
+          this.moreOpen.set(true);
           setTimeout(() => document.getElementById('referralCode')?.focus());
           return;
         }
         if (isActivationCodeRequired(err) || (code !== '' && isUnprocessable(err))) {
           // Sin prueba gratis disponible o código no válido: vuelve al paso 1 con el aviso junto al código (fase 8b).
           this.activationCodeError.set(problemMessage(err));
-          this.step.set(1);
+          this.moreOpen.set(true);
           setTimeout(() => (document.getElementById('activationCode') ?? document.getElementById('start-error'))?.focus());
           return;
         }
-        this.step.set(1);
+        this.error.set(problemMessage(err));
       },
     });
   }

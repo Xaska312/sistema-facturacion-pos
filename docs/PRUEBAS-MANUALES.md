@@ -237,6 +237,7 @@ _Dueño y un cajero, con XASKA Impresora y cajón; XASKA IA activo_
 | ☐ | 109 | En Productos → Importar, tocar "Descargar mis productos", abrir el Excel, cambiar el precio mayorista de un producto y subir el mismo archivo. | El Excel trae todos los productos con su precio, precio_mayorista y existencia; al revisarlo no hay errores; solo cambia ese precio y la existencia sigue igual. |
 | ☐ | 110 | En Productos tocar "Imprimir precios", elegir la segunda columna Mayorista e imprimir (o guardar como PDF). | Sale en carta a dos columnas, por categoría, con presentaciones, códigos, la fecha y la hora; sin costos; el cajero también puede imprimirla. |
 | ☐ | 111 | En Vender, escribir "arroz" en el campo grande (sin F2); luego pulsar Enter; luego escribir el nombre de un producto único y Enter; luego pasar el lector. | La lista muestra solo los arroces mientras se escribe; con varios, Enter pide tocar uno; con uno solo, Enter lo agrega y el campo queda limpio; el lector agrega como siempre. En el celular hay un solo campo de búsqueda. |
+| ☐ | 112 | Registrar una cuenta nueva, confirmar el correo y crear el negocio escribiendo solo el nombre y el tipo. Repetir con un nombre ya usado por otro negocio. | Tras registrarse entra solo a "Crea tu negocio"; un solo paso, sin razón social ni identificador a la vista; el nombre repetido igual crea el negocio. Con un enlace de invitación las opciones se ven abiertas con el código. |
 
 ## Hallazgos
 

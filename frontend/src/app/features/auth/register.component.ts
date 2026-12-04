@@ -127,13 +127,27 @@ export class RegisterComponent {
     const value = this.form.getRawValue();
     this.auth.register({ ...value, phone: value.phone || null }).subscribe({
       next: () => {
-        this.messages.add({
-          severity: 'success',
-          summary: 'Cuenta creada',
-          detail: `Te enviamos un correo a ${value.email} para confirmarlo. Ya puedes iniciar sesión.`,
-          life: 8000,
+        // Decisión 385: entra de una vez con lo que acaba de escribir (antes volvía al inicio de sesión vacío).
+        this.auth.login(value.email, value.password).subscribe({
+          next: () => {
+            this.messages.add({
+              severity: 'success',
+              summary: 'Cuenta creada',
+              detail: `Te enviamos un correo a ${value.email} para confirmarlo.`,
+              life: 8000,
+            });
+            void this.router.navigateByUrl(this.returnUrl ?? '/negocios/nuevo');
+          },
+          error: () => {
+            this.messages.add({
+              severity: 'success',
+              summary: 'Cuenta creada',
+              detail: `Te enviamos un correo a ${value.email} para confirmarlo. Ya puedes iniciar sesión.`,
+              life: 8000,
+            });
+            void this.router.navigate(['/login'], { queryParams: this.returnUrl ? { returnUrl: this.returnUrl } : {} });
+          },
         });
-        void this.router.navigate(['/login'], { queryParams: this.returnUrl ? { returnUrl: this.returnUrl } : {} });
       },
       error: (err: unknown) => {
         this.error.set(problemMessage(err));

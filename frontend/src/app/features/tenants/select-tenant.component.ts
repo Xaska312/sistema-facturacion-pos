@@ -117,7 +117,15 @@ export class SelectTenantComponent implements OnInit {
   private readonly returnUrl = safeReturnUrl(inject(ActivatedRoute).snapshot.queryParamMap.get('returnUrl'));
 
   ngOnInit(): void {
-    this.auth.loadTenants().subscribe();
+    // Decisión 385: quien aún no tiene negocio va directo a crearlo (antes veía "Aún no perteneces a ningún negocio").
+    this.auth.loadTenants().subscribe({
+      next: (list) => {
+        if (list.length === 0) {
+          void this.router.navigate(['/negocios/nuevo'], { replaceUrl: true });
+        }
+      },
+      error: () => undefined,
+    });
   }
 
   select(tenant: TenantSummary): void {
