@@ -240,6 +240,7 @@ _Dueño y un cajero, con XASKA Impresora y cajón; XASKA IA activo_
 | ☐ | 112 | Registrar una cuenta nueva, confirmar el correo y crear el negocio escribiendo solo el nombre y el tipo. Repetir con un nombre ya usado por otro negocio. | Tras registrarse entra solo a "Crea tu negocio"; un solo paso, sin razón social ni identificador a la vista; el nombre repetido igual crea el negocio. Con un enlace de invitación las opciones se ven abiertas con el código. |
 | ☐ | 113 | Con un negocio nuevo, abrir Inicio antes y después de la primera venta (con un producto que tenga costo). | Antes: sin gráficas, sin Novedades ni aviso del encabezado, sin baldosas de Fiados ni Pedidos. Después: arriba "Hoy: vendiste $X · ganaste $Y" y aparece el tablero. El cajero ve "Hoy vas en…". |
 | ☐ | 114 | En Productos → Nuevo producto, escribir nombre y precio, pasar el lector por un empaque y guardar. Luego abrir "Más opciones" y editar el producto guardado. | Arriba solo nombre, precio, código de barras, costo y categoría; se guarda con IVA 19 %, UND y el SKU armado con el nombre; el código queda en la lista. Al editar se ven todos los campos. |
+| ☐ | 115 | En Ajustes tocar cada botón de "En esta página"; luego cambiar "Descuento máximo" y bajar por la página. Repetir con un negocio de restaurante y con un cajero. | Cada botón baja a su parte; solo salen las partes que se ven (Mesas e INC en restaurante; sin Eliminar para quien no es dueño). Con el cambio, Guardar queda visible abajo hasta guardar. |
 
 ## Hallazgos
 

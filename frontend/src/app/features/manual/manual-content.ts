@@ -1636,6 +1636,8 @@ export const MANUAL: readonly ManualChapter[] = [
         title: 'Ajustes del negocio',
         summary: 'Datos del negocio y reglas de venta.',
         tips: [
+          'Arriba, "En esta página" tiene un botón por cada parte (Ventas e impuestos, Horario, Tiquete y documentos, Marca…): tócalo para ir directo. '
+            + 'Si cambias algo, el botón Guardar te acompaña al bajar hasta que guardes.',
           'Permitir vender sin existencias: útil si aún no tienes el inventario exacto.',
           'Los precios incluyen impuestos: márcalo si el precio de venta que escribes ya trae el IVA.',
           'Encabezado de los documentos: lo que sale debajo del nombre del negocio en tiquetes, pedidos, cotizaciones e informes de caja. Escribe un dato por renglón y en el orden que quieras (por ejemplo NIT, dirección y celular). Si lo dejas vacío, sale la dirección y el teléfono de la sede.',
