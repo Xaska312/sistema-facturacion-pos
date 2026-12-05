@@ -125,7 +125,7 @@ class WhatsAppAgentTest {
         assertThat(WhatsAppClient.metaError("{\"error\":{\"message\":\"x\",\"error_data\":{\"details\":\"Faltan parámetros\"}}}"))
                 .isEqualTo("Faltan parámetros");
         assertThat(WhatsAppClient.metaError("<html>")).isEqualTo("sin detalle");
-        assertThat(new WhatsAppProperties(null, null, null, null, null, null, null, null, null, null).retention()).isEqualTo(12);
+        assertThat(new WhatsAppProperties(null, null, null, null, null, null, null, null, null, null, null).retention()).isEqualTo(12);
     }
 
     @Test
@@ -142,7 +142,7 @@ class WhatsAppAgentTest {
 
     @Test
     void knowsWhatIsConfigured() {
-        WhatsAppProperties none = new WhatsAppProperties(null, "", null, null, null, null, null, null, null, null);
+        WhatsAppProperties none = new WhatsAppProperties(null, "", null, null, null, null, null, null, null, null, null);
         assertThat(none.receives()).isFalse();
         assertThat(none.sends()).isFalse();
         assertThat(none.version()).isEqualTo("v25.0");

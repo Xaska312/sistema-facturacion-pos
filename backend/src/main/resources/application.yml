@@ -87,6 +87,8 @@ app:
     template-language: ${WHATSAPP_TEMPLATE_LANGUAGE:es}
     # Meses sin mensajes tras los que se borra una conversación (decisión 372, política de datos 1.4).
     retention-months: ${WHATSAPP_RETENTION_MONTHS:12}
+    # Plantilla aprobada en Meta para avisarle a quien atiende en su WhatsApp personal (decisión 391).
+    alert-template: ${WHATSAPP_ALERT_TEMPLATE:xaska_aviso_atencion}
     async: true
   aska-web:
     # Chat de Aska en xaska.co (decisión 364): páginas que pueden usarlo y topes contra el abuso.

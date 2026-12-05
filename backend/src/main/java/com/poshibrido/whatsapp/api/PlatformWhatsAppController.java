@@ -1,6 +1,9 @@
 package com.poshibrido.whatsapp.api;
 
+import com.poshibrido.shared.security.CurrentActor;
+import com.poshibrido.whatsapp.application.WhatsAppAlerts;
 import com.poshibrido.whatsapp.application.WhatsAppConsole;
+import com.poshibrido.whatsapp.application.WhatsAppProperties;
 import com.poshibrido.whatsapp.application.WhatsAppConversations;
 import com.poshibrido.whatsapp.application.WhatsAppConversations.Conversation;
 import com.poshibrido.whatsapp.application.WhatsAppConversations.Detail;
@@ -12,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -28,6 +32,33 @@ public class PlatformWhatsAppController {
 
     private final WhatsAppConversations conversations;
     private final WhatsAppConsole console;
+    private final WhatsAppAlerts alerts;
+    private final WhatsAppProperties properties;
+
+    /** Lo que eligió quien entra y con qué plantilla de Meta salen los avisos por WhatsApp (decisión 391). */
+    public record AlertsView(WhatsAppAlerts.Prefs prefs, String template, boolean sends) {
+    }
+
+    public record AlertsRequest(@Size(max = 10) String events, boolean email, boolean whatsapp,
+                                @Size(max = 30) String whatsappPhone, Integer quietFrom, Integer quietTo) {
+    }
+
+    @GetMapping("/alerts")
+    public AlertsView alerts() {
+        return new AlertsView(alerts.prefs(CurrentActor.requireUserId()), properties.alert(), properties.sends());
+    }
+
+    @PutMapping("/alerts")
+    public AlertsView saveAlerts(@Valid @RequestBody AlertsRequest r) {
+        WhatsAppAlerts.Prefs saved = alerts.save(CurrentActor.requireUserId(), new WhatsAppAlerts.Prefs(r.events(),
+                r.email(), r.whatsapp(), r.whatsappPhone(), r.quietFrom(), r.quietTo()));
+        return new AlertsView(saved, properties.alert(), properties.sends());
+    }
+
+    @PostMapping("/alerts/test")
+    public WhatsAppAlerts.Sent testAlerts() {
+        return alerts.test(CurrentActor.requireUserId());
+    }
 
     public record ReplyRequest(@NotBlank @Size(max = 2000) String text) {
     }

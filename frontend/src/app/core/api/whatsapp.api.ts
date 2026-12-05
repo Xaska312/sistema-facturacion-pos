@@ -65,6 +65,27 @@ export interface WaState {
   ai: boolean;
 }
 
+/** De qué avisar (decisión 391): nada, solo lo que necesita a una persona, o también cada conversación nueva. */
+export type WaAlertEvents = 'OFF' | 'HANDOFF' | 'ALL';
+
+export interface WaAlertPrefs {
+  events: WaAlertEvents;
+  email: boolean;
+  whatsapp: boolean;
+  /** Solo números con el 57 adelante (573001234567). */
+  whatsappPhone: string | null;
+  /** Horas de silencio para el WhatsApp (0 a 23), o nulas. */
+  quietFrom: number | null;
+  quietTo: number | null;
+}
+
+export interface WaAlertsView {
+  prefs: WaAlertPrefs;
+  /** La plantilla de Meta con que salen los avisos por WhatsApp. */
+  template: string;
+  sends: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class WhatsAppApi {
   private readonly http = inject(HttpClient);
@@ -99,5 +120,18 @@ export class WhatsAppApi {
   /** take: la toma una persona · bot: vuelve al asistente · close: terminada. */
   action(id: string, action: 'take' | 'bot' | 'close'): Observable<WaDetail> {
     return this.http.post<WaDetail>(`${this.base}/conversations/${id}/${action}`, {});
+  }
+
+  /** Los avisos de la línea de quien entra (decisión 391). */
+  alerts(): Observable<WaAlertsView> {
+    return this.http.get<WaAlertsView>(`${this.base}/alerts`);
+  }
+
+  saveAlerts(prefs: WaAlertPrefs): Observable<WaAlertsView> {
+    return this.http.put<WaAlertsView>(`${this.base}/alerts`, prefs);
+  }
+
+  testAlerts(): Observable<{ channels: string[]; problems: string[] }> {
+    return this.http.post<{ channels: string[]; problems: string[] }>(`${this.base}/alerts/test`, {});
   }
 }

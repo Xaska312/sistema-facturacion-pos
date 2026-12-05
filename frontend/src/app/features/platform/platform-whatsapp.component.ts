@@ -1,7 +1,9 @@
 import { Component, DestroyRef, NgZone, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { WaConversation, WaDetail, WaRating, WaState, WaStatus, WhatsAppApi } from '../../core/api/whatsapp.api';
+import { WaAlertsView, WaConversation, WaDetail, WaRating, WaState, WaStatus, WhatsAppApi } from '../../core/api/whatsapp.api';
+import { WaAlertsPanelComponent } from './wa-alerts-panel.component';
+import { WaSeen, loadBrowserAlerts, saveBrowserAlerts, waBrowserAlerts, waSnapshot } from './wa-alerts';
 import { PageHeaderComponent } from '../../shared/page-header.component';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { AppInputDirective } from '../../shared/ui/input.directive';
@@ -14,10 +16,19 @@ import { WA_AUTHOR_LABEL, WA_STATUS_LABEL, waContact, waKind, waLead, waName, wa
  */
 @Component({
   selector: 'app-platform-whatsapp',
-  imports: [FormsModule, PageHeaderComponent, ButtonComponent, AppInputDirective],
+  imports: [FormsModule, PageHeaderComponent, ButtonComponent, AppInputDirective, WaAlertsPanelComponent],
   template: `
     <app-page-header title="WhatsApp"
-                     description="Lo que le escriben a XASKA por WhatsApp y por el chat de xaska.co: responde Aska y te avisa cuando alguien necesita a una persona." />
+                     description="Lo que le escriben a XASKA por WhatsApp y por el chat de xaska.co: responde Aska y te avisa cuando alguien necesita a una persona.">
+      <app-button [label]="alertsOpen() ? 'Cerrar avisos' : 'Avisos'" icon="pi pi-bell" severity="secondary" size="small"
+                  [attr.aria-expanded]="alertsOpen()" (clicked)="alertsOpen.set(!alertsOpen())" />
+    </app-page-header>
+
+    <!-- Decisión 391: de qué y por dónde le avisan a quien atiende la línea. -->
+    @if (alertsOpen()) {
+      <app-wa-alerts-panel class="block mb-4" [view]="alertsView()" [browserOn]="browserAlerts()"
+                           (saved)="alertsView.set($event)" (browserChange)="setBrowserAlerts($event)" />
+    }
 
     @if (warning(); as w) {
       <p class="mb-4 rounded-2xl px-4 py-3 text-sm bg-warning-soft text-warning-soft-fg" role="status">{{ w }}</p>
@@ -183,9 +194,16 @@ export class PlatformWhatsAppComponent implements OnInit {
     return s ? waStateWarning(s) : null;
   });
   protected draft = '';
+  protected readonly alertsOpen = signal(false);
+  protected readonly alertsView = signal<WaAlertsView | null>(null);
+  protected readonly browserAlerts = signal(loadBrowserAlerts());
+  /** Lo visto en el refresco anterior, para los avisos del navegador (null: aún no se ha cargado). */
+  private seen: Map<string, WaSeen> | null = null;
 
   ngOnInit(): void {
     this.api.state().subscribe((s) => this.state.set(s));
+    this.api.alerts().subscribe({ next: (v) => this.alertsView.set(v), error: () => undefined });
+    this.watch();
     this.loadList();
     const id = this.route.snapshot.queryParamMap.get('c');
     if (id) {
@@ -291,7 +309,72 @@ export class PlatformWhatsAppComponent implements OnInit {
     });
   }
 
+  protected setBrowserAlerts(on: boolean): void {
+    this.browserAlerts.set(on);
+    saveBrowserAlerts(on);
+    if (on) {
+      this.beep();
+    }
+  }
+
+  /**
+   * Avisos del navegador (decisión 391): con cada refresco se miran todas las conversaciones (no solo las del filtro)
+   * y se avisa lo nuevo con un sonido y una notificación del computador, si la persona la permitió.
+   */
+  private watch(): void {
+    if (!this.browserAlerts()) {
+      this.seen = null;
+      return;
+    }
+    this.api.conversations(null).subscribe({
+      next: (all) => {
+        const events = this.alertsView()?.prefs.events ?? 'HANDOFF';
+        const alerts = waBrowserAlerts(this.seen, all, events);
+        this.seen = waSnapshot(all);
+        if (alerts.length === 0) {
+          return;
+        }
+        this.beep();
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          for (const a of alerts.slice(0, 3)) {
+            const n = new Notification(a.title, { body: a.body, tag: 'xaska-wa-' + a.id });
+            n.onclick = () => {
+              globalThis.focus();
+              this.zone.run(() => this.open(a.id));
+              n.close();
+            };
+          }
+        }
+      },
+      error: () => undefined,
+    });
+  }
+
+  /** Dos tonos cortos, sin archivos de sonido. */
+  private beep(): void {
+    try {
+      const AudioCtx = globalThis.AudioContext;
+      if (!AudioCtx) {
+        return;
+      }
+      const ctx = new AudioCtx();
+      [880, 660].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.value = freq;
+        gain.gain.value = 0.08;
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(ctx.currentTime + i * 0.18);
+        osc.stop(ctx.currentTime + i * 0.18 + 0.15);
+      });
+      setTimeout(() => void ctx.close(), 800);
+    } catch {
+      // Sin audio (permiso del navegador): queda la notificación.
+    }
+  }
+
   private refresh(): void {
+    this.watch();
     this.loadList();
     const d = this.selected();
     if (d && !this.busy() && !this.draft) {

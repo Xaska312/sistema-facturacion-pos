@@ -93,6 +93,7 @@ services:
       WHATSAPP_FOLLOWUP_TEMPLATE: ${WHATSAPP_FOLLOWUP_TEMPLATE:-xaska_seguimiento}
       WHATSAPP_TEMPLATE_LANGUAGE: ${WHATSAPP_TEMPLATE_LANGUAGE:-es}
       WHATSAPP_RETENTION_MONTHS: ${WHATSAPP_RETENTION_MONTHS:-12}
+      WHATSAPP_ALERT_TEMPLATE: ${WHATSAPP_ALERT_TEMPLATE:-xaska_aviso_atencion}
       # Chat de Aska en xaska.co (decisión 364): páginas que pueden usarlo y topes.
       ASKA_WEB_ORIGINS: ${ASKA_WEB_ORIGINS:-https://xaska.co,https://www.xaska.co}
       ASKA_WEB_DAILY_REPLIES: ${ASKA_WEB_DAILY_REPLIES:-300}
