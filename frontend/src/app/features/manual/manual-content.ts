@@ -456,7 +456,7 @@ export const MANUAL: readonly ManualChapter[] = [
           + 'abiertas (más de una hora cambian de color).',
         steps: [
           'Toca una mesa libre, ajusta cuántas personas son con − y + (empieza en 2) y toca "Abrir cuenta".',
-          'Toca los productos para pedirlos: si tienen adiciones se abren sus opciones y una nota. Quedan "Por agregar".',
+          'Toca los productos para pedirlos, o escribe el nombre en "Buscar en la carta" (por ejemplo "limonada") y toca el que es; si queda uno solo, Enter lo pide. Si tienen adiciones se abren sus opciones y una nota. Quedan "Por agregar".',
           'Revisa cantidades y toca "Agregar a la cuenta" (con Cocina y comandas el botón dice "Enviar a cocina": agrega y '
             + 'sale la comanda de una vez). Puedes volver a pedir más tarde las veces que quieras.',
           'Para quitar algo toca la caneca y escribe el motivo: queda tachado en la cuenta.',

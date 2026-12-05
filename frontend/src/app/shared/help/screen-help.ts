@@ -190,8 +190,8 @@ export const SCREEN_HELP: Readonly<Record<string, HelpTopic>> = {
     tips: [
       'Toca una mesa libre (verde) para abrir su cuenta; una ocupada para pedir, mover, unir o cobrar.',
       'Los colores dicen en qué va cada mesa: gris pidiendo, amarillo en cocina, azul platos listos, morado comiendo y rojo pidió la cuenta.',
-      'Lo que pides queda pendiente hasta tocar "Agregar a la cuenta" (o "Enviar a cocina" si tienes cocina).',
-      'Cobrar abre Vender con los productos de la cuenta; al terminar, la mesa queda libre.',
+      'En la cuenta, escribe el nombre en "Buscar en la carta" (ej.: limonada); con uno solo, Enter lo pide.',
+      'Lo pedido queda pendiente hasta "Agregar a la cuenta" o "Enviar a cocina"; Cobrar abre Vender y libera la mesa.',
     ],
   },
   '/app/mesas/configurar': {

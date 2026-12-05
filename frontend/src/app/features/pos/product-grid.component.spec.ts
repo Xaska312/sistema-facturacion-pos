@@ -171,4 +171,25 @@ describe('ProductGridComponent', () => {
       jasmine.clock().uninstall();
     }
   });
+
+  it('searching from a table only shows what the chosen menu sells (decisión 390)', async () => {
+    jasmine.clock().install();
+    try {
+      create();
+      fixture.componentRef.setInput('onlyCategories', ['c1']);
+      fixture.detectChanges();
+      catalog.products.and.returnValue(of(page<Product>([
+        product('l', 'Limonada de coco', { categoryId: 'c1' }),
+        product('m', 'Limonada de la otra carta', { categoryId: 'c9' }),
+      ])));
+      fixture.componentRef.setInput('search', 'limonada');
+      fixture.detectChanges();
+      jasmine.clock().tick(300);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.searchMatches('limonada')?.map((p) => p.name)).toEqual(['Limonada de coco']);
+      expect(element().textContent).not.toContain('otra carta');
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
 });
