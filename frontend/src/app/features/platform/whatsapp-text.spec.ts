@@ -1,4 +1,4 @@
-import { followUpPreview, waContact, waKind, waLead, waName, waPhone, waRatingLine, waStars, waStateWarning, waWindowNote } from './whatsapp-text';
+import { followUpPreview, waAttachProblem, waFileLabel, waContact, waKind, waLead, waName, waPhone, waRatingLine, waStars, waStateWarning, waWindowNote } from './whatsapp-text';
 
 describe('Agente de WhatsApp (decisión 362)', () => {
   it('muestra el nombre que se conoce y el número legible', () => {
@@ -46,5 +46,21 @@ describe('Agente de WhatsApp (decisión 362)', () => {
   it('explica por qué no se le puede escribir: no ha respondido o pasaron 24 horas (decisión 376)', () => {
     expect(waWindowNote({ lastInboundAt: null })).toContain('Todavía no ha respondido');
     expect(waWindowNote({ lastInboundAt: '2026-11-20T10:00:00Z' })).toContain('más de 24 horas');
+  });
+});
+
+describe('waAttachProblem (decisión 392)', () => {
+  it('accepts PDF, photos, Excel and Word within the WhatsApp limits', () => {
+    expect(waAttachProblem({ name: 'Cotizacion.PDF', size: 200_000 })).toBeNull();
+    expect(waAttachProblem({ name: 'foto.jpg', size: 4 * 1024 * 1024 })).toBeNull();
+    expect(waAttachProblem({ name: 'foto.png', size: 6 * 1024 * 1024 })).toContain('5 MB');
+    expect(waAttachProblem({ name: 'lista.xlsx', size: 11 * 1024 * 1024 })).toContain('10 MB');
+    expect(waAttachProblem({ name: 'programa.exe', size: 10 })).toContain('Solo se pueden enviar');
+    expect(waAttachProblem({ name: 'vacio.pdf', size: 0 })).toBe('El archivo está vacío.');
+  });
+
+  it('labels the chosen file with its size', () => {
+    expect(waFileLabel({ name: 'Cotizacion.pdf', size: 250_000 })).toBe('Cotizacion.pdf · 244 KB');
+    expect(waFileLabel({ name: 'foto.jpg', size: 3 * 1024 * 1024 })).toBe('foto.jpg · 3,0 MB');
   });
 });

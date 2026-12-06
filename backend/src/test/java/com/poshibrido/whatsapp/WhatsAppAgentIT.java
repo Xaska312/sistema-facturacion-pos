@@ -631,4 +631,45 @@ class WhatsAppAgentIT extends IntegrationTest {
                 {"events":"OFF","email":false,"whatsapp":false}""").andExpect(status().isOk());
         api.postEmpty(admin, ALERTS + "/test").andExpect(status().isUnprocessableEntity());
     }
+
+    // ------------------------------------------------------------------ archivos desde la consola (decisión 392)
+
+    @Test
+    void aPersonSendsAPdfFromTheConsoleWithinTheWindow() throws Exception {
+        plainReply();
+        when(whatsapp.sendMedia(anyString(), anyString(), any(), anyString(), anyString(), any()))
+                .thenReturn("wamid.archivo-1");
+        Session admin = platformAdmin();
+        String phone = "57303" + (System.nanoTime() % 10_000_000);
+        signed(message(phone, "wamid.adj1-" + phone, "Hola, me envías la cotización?")).andExpect(status().isOk());
+        UUID id = UUID.fromString(jdbc.queryForObject(
+                "SELECT CAST(id AS text) FROM platform.wa_conversations WHERE phone = ?", String.class, phone));
+        String path = "/api/v1/platform/whatsapp/conversations/" + id + "/attachment";
+        byte[] pdf = "%PDF-1.4 cotizacion".getBytes(StandardCharsets.UTF_8);
+
+        api.uploadNamed(admin, path, "file", "C:\\fakepath\\Cotizacion-EQ-005.pdf", pdf, "caption", "Te envío la cotización")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conversation.status").value("HUMAN"))
+                .andExpect(content().string(containsString("📎 Cotizacion-EQ-005.pdf")));
+        verify(whatsapp).sendMedia(eq(phone), eq("document"), eq(pdf), eq("application/pdf"),
+                eq("Cotizacion-EQ-005.pdf"), eq("Te envío la cotización"));
+
+        // Un .exe con nombre de PDF, un tipo que no se acepta o un archivo vacío no salen.
+        api.uploadNamed(admin, path, "file", "virus.pdf", new byte[] {'M', 'Z', 0, 0}).andExpect(status().isUnprocessableEntity());
+        api.uploadNamed(admin, path, "file", "datos.zip", new byte[] {'P', 'K', 3, 4}).andExpect(status().isUnprocessableEntity());
+        // Pasadas 24 horas desde su último mensaje, tampoco.
+        jdbc.update("UPDATE platform.wa_conversations SET last_inbound_at = now() - interval '2 days' WHERE id = ?", id);
+        api.uploadNamed(admin, path, "file", "otra.pdf", pdf).andExpect(status().isUnprocessableEntity());
+        verify(whatsapp, times(1)).sendMedia(anyString(), anyString(), any(), anyString(), anyString(), any());
+    }
+
+    @Test
+    void theWebChatDoesNotTakeFilesYet() throws Exception {
+        Session admin = platformAdmin();
+        UUID id = conversations.webInbound(UUID.randomUUID(), "Hola desde la web").id();
+        api.uploadNamed(admin, "/api/v1/platform/whatsapp/conversations/" + id + "/attachment", "file", "a.pdf",
+                "%PDF-1.4".getBytes(StandardCharsets.UTF_8)).andExpect(status().isUnprocessableEntity())
+                .andExpect(content().string(containsString("Pídele su WhatsApp")));
+        verify(whatsapp, never()).sendMedia(anyString(), anyString(), any(), anyString(), anyString(), any());
+    }
 }

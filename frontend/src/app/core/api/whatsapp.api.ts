@@ -134,4 +134,14 @@ export class WhatsAppApi {
   testAlerts(): Observable<{ channels: string[]; problems: string[] }> {
     return this.http.post<{ channels: string[]; problems: string[] }>(`${this.base}/alerts/test`, {});
   }
+
+  /** Un archivo con un texto opcional, por WhatsApp y dentro de las 24 horas (decisión 392). */
+  attach(id: string, file: File, caption: string): Observable<WaDetail> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    if (caption.trim()) {
+      form.append('caption', caption.trim());
+    }
+    return this.http.post<WaDetail>(`${this.base}/conversations/${id}/attachment`, form);
+  }
 }

@@ -181,6 +181,76 @@ public class WhatsAppClient {
         return "sin detalle";
     }
 
+    /**
+     * Envía un archivo (decisión 392): primero lo sube a WhatsApp ({@code /media}) y luego lo manda como documento o
+     * imagen, con su nombre y un texto opcional. {@code kind} es "document" o "image". Devuelve el id del mensaje.
+     */
+    @SuppressWarnings("unchecked")
+    public String sendMedia(String to, String kind, byte[] content, String mimeType, String filename, String caption) {
+        if (!properties.sends()) {
+            throw new SendException("WhatsApp no está configurado en el servidor.");
+        }
+        String base = "https://graph.facebook.com/" + properties.version() + "/" + properties.phoneNumberId();
+        try {
+            String boundary = "xaska-" + java.util.UUID.randomUUID();
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(content.length + 1024);
+            java.nio.charset.Charset utf8 = java.nio.charset.StandardCharsets.UTF_8;
+            for (String[] field : new String[][] {{"messaging_product", "whatsapp"}, {"type", mimeType}}) {
+                out.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + field[0] + "\"\r\n\r\n"
+                        + field[1] + "\r\n").getBytes(utf8));
+            }
+            out.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\""
+                    + filename.replace("\"", "") + "\"\r\nContent-Type: " + mimeType + "\r\n\r\n").getBytes(utf8));
+            out.write(content);
+            out.write(("\r\n--" + boundary + "--\r\n").getBytes(utf8));
+            HttpRequest upload = HttpRequest.newBuilder(URI.create(base + "/media"))
+                    .timeout(Duration.ofSeconds(60))
+                    .header("Authorization", "Bearer " + properties.accessToken())
+                    .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(out.toByteArray()))
+                    .build();
+            HttpResponse<String> uploaded = http.send(upload, HttpResponse.BodyHandlers.ofString());
+            if (uploaded.statusCode() / 100 != 2) {
+                log.warn("WhatsApp no aceptó el archivo: {} {}", uploaded.statusCode(), clip(uploaded.body()));
+                throw new SendException("WhatsApp no aceptó el archivo (" + uploaded.statusCode() + ").");
+            }
+            Object mediaId = AnthropicMessages.JSON.readValue(uploaded.body(), Map.class).get("id");
+            Map<String, Object> media = new java.util.LinkedHashMap<>();
+            media.put("id", String.valueOf(mediaId));
+            if (caption != null && !caption.isBlank()) {
+                media.put("caption", caption);
+            }
+            if ("document".equals(kind)) {
+                media.put("filename", filename);
+            }
+            Map<String, Object> body = Map.of("messaging_product", "whatsapp", "recipient_type", "individual",
+                    to != null && to.contains(".") ? "recipient" : "to", to == null ? "" : to, "type", kind, kind, media);
+            HttpRequest request = HttpRequest.newBuilder(URI.create(base + "/messages"))
+                    .timeout(Duration.ofSeconds(20))
+                    .header("Authorization", "Bearer " + properties.accessToken())
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(AnthropicMessages.JSON.writeValueAsString(body)))
+                    .build();
+            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() / 100 != 2) {
+                log.warn("WhatsApp rechazó el archivo a {}: {} {}", mask(to), response.statusCode(), clip(response.body()));
+                throw new SendException("WhatsApp no envió el archivo (" + response.statusCode() + ").");
+            }
+            Map<String, Object> parsed = AnthropicMessages.JSON.readValue(response.body(), Map.class);
+            List<Map<String, Object>> messages = (List<Map<String, Object>>) parsed.get("messages");
+            return messages == null || messages.isEmpty() ? null : String.valueOf(messages.getFirst().get("id"));
+        } catch (IOException ex) {
+            throw new SendException("No se pudo conectar con WhatsApp.");
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new SendException("Se interrumpió el envío a WhatsApp.");
+        }
+    }
+
+    private static String clip(String text) {
+        return text == null ? "" : text.length() > 300 ? text.substring(0, 300) : text;
+    }
+
     static Map<String, Object> body(String to, String text) {
         return Map.of("messaging_product", "whatsapp", "recipient_type", "individual",
                 to != null && to.contains(".") ? "recipient" : "to", to == null ? "" : to,

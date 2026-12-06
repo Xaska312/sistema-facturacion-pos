@@ -7,8 +7,9 @@ import { WaSeen, loadBrowserAlerts, saveBrowserAlerts, waBrowserAlerts, waSnapsh
 import { PageHeaderComponent } from '../../shared/page-header.component';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { AppInputDirective } from '../../shared/ui/input.directive';
+import { ToastService } from '../../shared/ui/toast.service';
 import { formatDateTime, formatRelative } from '../../shared/format';
-import { WA_AUTHOR_LABEL, WA_STATUS_LABEL, waContact, waKind, waLead, waName, waRatingLine, waStateWarning, waWindowNote } from './whatsapp-text';
+import { WA_ATTACH_ACCEPT, WA_AUTHOR_LABEL, WA_STATUS_LABEL, waAttachProblem, waFileLabel, waContact, waKind, waLead, waName, waRatingLine, waStateWarning, waWindowNote } from './whatsapp-text';
 
 /**
  * Conversaciones del agente de WhatsApp de XASKA (decisión 362): quién escribió, qué respondió el asistente y las que
@@ -131,12 +132,29 @@ import { WA_AUTHOR_LABEL, WA_STATUS_LABEL, waContact, waKind, waLead, waName, wa
             @if (!d.windowOpen) {
               <p class="text-sm text-muted">{{ windowNote(d.conversation) }}</p>
             }
+            <!-- Decisión 392: un PDF, una foto o un Excel; lo escrito va como texto del archivo. -->
+            @if (file(); as f) {
+              <div class="flex items-center gap-2 rounded-xl bg-surface-alt px-3 py-2 text-sm" role="status">
+                <i class="pi pi-paperclip" aria-hidden="true"></i>
+                <span class="truncate flex-1">{{ fileLabel(f) }}</span>
+                <button type="button" class="text-muted hover:underline" (click)="clearFile()">Quitar</button>
+              </div>
+            }
             <label class="sr-only" for="wa-reply">Tu respuesta</label>
-            <textarea appInput id="wa-reply" name="reply" rows="3" maxlength="2000" [(ngModel)]="draft"
-                      [disabled]="!d.windowOpen || busy()" placeholder="Escribe tu respuesta…"></textarea>
+            <textarea appInput id="wa-reply" name="reply" rows="3" [attr.maxlength]="file() ? 1000 : 2000" [(ngModel)]="draft"
+                      [disabled]="!d.windowOpen || busy()"
+                      [placeholder]="file() ? 'Texto para el archivo (opcional)…' : 'Escribe tu respuesta…'"></textarea>
+            <input #picker type="file" class="hidden" [accept]="accept" (change)="pick(picker)" />
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs text-muted">Al responder, Aska deja de contestar en esta conversación.</span>
-              <app-button type="submit" label="Enviar" [loading]="busy()" [disabled]="!d.windowOpen || !draft.trim()" />
+              <span class="flex gap-2">
+                @if (d.conversation.channel !== 'WEB') {
+                  <app-button label="Adjuntar" icon="pi pi-paperclip" severity="secondary" [text]="true"
+                              [disabled]="!d.windowOpen || busy()" (clicked)="picker.click()" />
+                }
+                <app-button type="submit" label="Enviar" [loading]="busy()"
+                            [disabled]="!d.windowOpen || (!draft.trim() && !file())" />
+              </span>
             </div>
           </form>
         } @else {
@@ -174,6 +192,7 @@ export class PlatformWhatsAppComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly zone = inject(NgZone);
+  private readonly toast = inject(ToastService);
 
   protected readonly filters: { label: string; value: WaStatus | null }[] = [
     { label: 'Todas', value: null },
@@ -194,6 +213,8 @@ export class PlatformWhatsAppComponent implements OnInit {
     return s ? waStateWarning(s) : null;
   });
   protected draft = '';
+  protected readonly accept = WA_ATTACH_ACCEPT;
+  protected readonly file = signal<File | null>(null);
   protected readonly alertsOpen = signal(false);
   protected readonly alertsView = signal<WaAlertsView | null>(null);
   protected readonly browserAlerts = signal(loadBrowserAlerts());
@@ -224,6 +245,7 @@ export class PlatformWhatsAppComponent implements OnInit {
     this.api.detail(id).subscribe((d) => {
       this.selected.set(d);
       this.draft = '';
+      this.file.set(null);
       void this.router.navigate([], { queryParams: { c: id }, replaceUrl: true });
     });
   }
@@ -233,17 +255,42 @@ export class PlatformWhatsAppComponent implements OnInit {
     void this.router.navigate([], { queryParams: {}, replaceUrl: true });
   }
 
+  protected pick(input: HTMLInputElement): void {
+    const chosen = input.files?.[0] ?? null;
+    input.value = '';
+    if (!chosen) {
+      return;
+    }
+    const problem = waAttachProblem(chosen);
+    if (problem) {
+      this.toast.add({ severity: 'warn', summary: 'No se puede enviar ese archivo', detail: problem });
+      return;
+    }
+    this.file.set(chosen);
+  }
+
+  protected clearFile(): void {
+    this.file.set(null);
+  }
+
+  protected fileLabel(f: File): string {
+    return waFileLabel(f);
+  }
+
   protected send(): void {
     const d = this.selected();
     const text = this.draft.trim();
-    if (!d || !text || !d.windowOpen) {
+    const file = this.file();
+    if (!d || (!text && !file) || !d.windowOpen) {
       return;
     }
     this.busy.set(true);
-    this.api.reply(d.conversation.id, text).subscribe({
+    const request = file ? this.api.attach(d.conversation.id, file, text) : this.api.reply(d.conversation.id, text);
+    request.subscribe({
       next: (updated) => {
         this.busy.set(false);
         this.draft = '';
+        this.file.set(null);
         this.selected.set(updated);
         this.loadList();
       },

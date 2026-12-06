@@ -24,13 +24,14 @@ describe('PlatformWhatsAppComponent (decisión 362)', () => {
 
   beforeEach(() => {
     api = jasmine.createSpyObj<WhatsAppApi>('WhatsAppApi', ['state', 'conversations', 'detail', 'reply', 'action',
-      'alerts', 'saveAlerts', 'testAlerts']);
+      'alerts', 'saveAlerts', 'testAlerts', 'attach']);
     api.alerts.and.returnValue(of({ prefs: { events: 'HANDOFF', email: false, whatsapp: false, whatsappPhone: null,
       quietFrom: null, quietTo: null }, template: 'xaska_aviso_atencion', sends: true }));
     api.state.and.returnValue(of({ receives: true, sends: true, ai: true }));
     api.conversations.and.returnValue(of([conversation]));
     api.detail.and.returnValue(of(detail));
     api.reply.and.returnValue(of(detail));
+    api.attach.and.returnValue(of(detail));
     TestBed.configureTestingModule({
       imports: [PlatformWhatsAppComponent],
       providers: [provideRouter([]), { provide: WhatsAppApi, useValue: api }],
@@ -94,6 +95,26 @@ describe('PlatformWhatsAppComponent (decisión 362)', () => {
     save!.click();
     expect(api.saveAlerts).toHaveBeenCalledWith(jasmine.objectContaining({ events: 'ALL', whatsapp: true,
       whatsappPhone: '300 123 4567' }));
+    fixture.destroy();
+  });
+
+  it('attaches a PDF and sends it with what was written (decisión 392)', () => {
+    const fixture = TestBed.createComponent(PlatformWhatsAppComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    (el.querySelector('.wa-item') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const input = el.querySelector('input[type=file]') as HTMLInputElement;
+    const pdf = new File(['%PDF-1.4'], 'Cotizacion.pdf', { type: 'application/pdf' });
+    Object.defineProperty(input, 'files', { value: [pdf], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Cotizacion.pdf');
+    (fixture.componentInstance as unknown as { draft: string }).draft = 'Te envío la cotización';
+    fixture.detectChanges();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    expect(api.attach).toHaveBeenCalledWith('c1', pdf, 'Te envío la cotización');
+    expect(api.reply).not.toHaveBeenCalled();
     fixture.destroy();
   });
 });
