@@ -268,6 +268,7 @@ actualizar (paso 11).
 
 | Desde | Qué hacer además de lo de arriba |
 |---|---|
+| Avisos de la línea de atención (391) | Plataforma V32. Crea y espera la aprobación de la plantilla `xaska_aviso_atencion` (§14, paso 10); luego, en Plataforma → WhatsApp → Avisos, elige de qué y por dónde te avisan y toca "Enviarme un aviso de prueba". `WHATSAPP_ALERT_TEMPLATE` es opcional |
 | Un solo nombre, Aska, y Vender en tablet (376) | Plataforma V31 y negocio V55 (solo cambian nombres). Nada que configurar. Desplegar también xaska.co ("ASKA" → "Aska") |
 | Aska con nombre, calificación y pedidos en el resumen (375) | Plataforma V30. Nada que configurar: el cierre a los 30 minutos y la lista de calificación usan el mismo número de WhatsApp. Desplegar también xaska.co (estrellas y saludo nuevo) |
 | Manual para buscadores (374) | Imagen **web** nueva (Caddyfile con `/manual` y `manual.html`). Después, en Search Console: Inspeccionar URL → `https://app.xaska.co/manual` → Solicitar indexación |
@@ -428,7 +429,17 @@ prueba que escribe hasta a 5 números tuyos.
    - Ejemplos: `{{1}}` = Carlos, `{{2}}` = La Tribuna Bar.
    Si la aprueban con otro nombre o idioma, cámbialos en `WHATSAPP_FOLLOWUP_TEMPLATE` y `WHATSAPP_TEMPLATE_LANGUAGE`.
    Si cambias el texto, cambia también `WhatsAppConsole.FOLLOWUP_TEXT` (es lo que queda guardado en la consola).
-10. **Conservación (decisión 372).** Las conversaciones sin mensajes en 12 meses se borran solas cada madrugada
+10. **Plantilla de avisos para quien atiende (decisión 391).** Para que la consola le avise a una persona en su
+   WhatsApp personal (Plataforma → WhatsApp → Avisos). En WhatsApp Manager → Plantillas de mensajes → Crear plantilla:
+   - Categoría: **Utilidad** · Nombre: `xaska_aviso_atencion` · Idioma: **Español** (`es`).
+   - Cuerpo, exactamente: `Aviso de la línea de XASKA. Quién: {{1}}. Qué pasó: {{2}}. Mensaje: "{{3}}". Respóndele
+     desde la consola de WhatsApp de XASKA.` (Meta rechaza dos variables seguidas, por eso cada una lleva su etiqueta.)
+   - Ejemplos: `{{1}}` = Marta (+57 300 123 4567), `{{2}}` = necesita que le responda una persona por WhatsApp,
+     `{{3}}` = Quiero cotizar equipos para mi tienda.
+   Si la aprueban con otro nombre, cámbialo en `WHATSAPP_ALERT_TEMPLATE`. Mientras no esté aprobada, los avisos por
+   correo y del navegador funcionan; el de WhatsApp falla en silencio (queda en el registro) y "Enviarme un aviso de
+   prueba" muestra el error de Meta.
+11. **Conservación (decisión 372).** Las conversaciones sin mensajes en 12 meses se borran solas cada madrugada
    (`WHATSAPP_RETENTION_MONTHS`), como dice la política de datos 1.4.
 
 Si el asistente no tiene `ANTHROPIC_API_KEY`, se disculpa y pasa cada conversación a una persona.

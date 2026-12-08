@@ -11,6 +11,24 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    id: '2026-12-06',
+    title: 'Busca en la carta al pedir',
+    items: [
+      'En Mesas, dentro de la cuenta, escribe el nombre del plato o la bebida en "Buscar en la carta" en vez de buscarlo por categoría.',
+      'Si queda uno solo, Enter lo pide. Con cartas por piso, solo salen los productos de la carta elegida.',
+    ],
+  },
+  {
+    id: '2026-12-05',
+    title: 'Más fácil de usar',
+    items: [
+      'En Vender escribe el nombre del producto en el campo grande (por ejemplo "arroz"): ves solo lo que coincide y Enter lo agrega.',
+      'Un producto nuevo pide solo nombre, precio y código de barras; lo demás está en "Más opciones".',
+      'En Inicio ves arriba cuánto vendiste y cuánto ganaste hoy, sin entrar a Reportes.',
+      'Ajustes tiene un índice arriba para ir directo a cada parte; ahí también eliges el ancho del papel del tiquete.',
+    ],
+  },
+  {
     id: '2026-12-01',
     title: 'Lista de precios para imprimir',
     items: [

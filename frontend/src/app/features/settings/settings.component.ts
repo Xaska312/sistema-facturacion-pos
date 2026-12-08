@@ -21,6 +21,7 @@ import { formatCop } from '../../shared/money';
 import { FormDialogComponent } from '../../shared/forms/form-dialog.component';
 import { PageHeaderComponent } from '../../shared/page-header.component';
 import { BrandingSectionComponent } from './branding-section.component';
+import { settingsIndex } from './settings-index';
 import { PrinterSectionComponent } from './printer-section.component';
 import { BusinessProfileSectionComponent } from './business-profile-section.component';
 import { maxLines } from '../../shared/receipt/doc-header';
@@ -57,10 +58,20 @@ const TIMEZONE_LABEL: Record<string, string> = {
   template: `
     <app-page-header title="Ajustes del negocio" description="Cómo funciona tu negocio: tipo y módulos, inventario, impuestos, zona horaria, moneda, tiquete y marca." />
 
-    <app-business-profile-section />
+    <!-- Decisión 389: índice de la página, solo con las partes que se ven. -->
+    <nav class="card p-3 mb-6 max-w-3xl" aria-label="Partes de Ajustes">
+      <p class="text-xs font-bold text-muted px-1 mb-2">En esta página</p>
+      <ul class="flex flex-wrap gap-2">
+        @for (e of index(); track e.id) {
+          <li><button type="button" class="settings-chip" (click)="goTo(e.id)">{{ e.label }}</button></li>
+        }
+      </ul>
+    </nav>
+
+    <app-business-profile-section id="tipo" class="block scroll-mt-24" />
 
     @if (sub(); as s) {
-      <section class="card p-4 md:p-6 mb-6 flex flex-col gap-4 max-w-2xl">
+      <section id="suscripcion" class="card p-4 md:p-6 mb-6 flex flex-col gap-4 max-w-2xl scroll-mt-24">
         <h2 class="text-base font-bold tracking-tight">Suscripción</h2>
         <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
           <div class="flex flex-col gap-1">
@@ -164,6 +175,7 @@ const TIMEZONE_LABEL: Record<string, string> = {
 
     <form [formGroup]="form" (ngSubmit)="save()" class="card p-4 md:p-6 flex flex-col gap-4 max-w-2xl">
       <fieldset [disabled]="!canEdit()" class="flex flex-col gap-4">
+        <h2 id="ventas" class="text-base font-bold tracking-tight scroll-mt-24">Ventas e impuestos</h2>
         <label class="flex items-start gap-3">
           <input type="checkbox" class="mt-1" formControlName="allowNegativeStock" />
           <span><span class="font-medium">Permitir vender sin existencias</span>
@@ -189,6 +201,18 @@ const TIMEZONE_LABEL: Record<string, string> = {
             <span class="block text-sm text-muted">Al cerrar una caja, al correo del dueño llegan las ventas, los medios
               de pago y la diferencia del arqueo, aunque cierre un cajero.</span></span>
         </label>
+        <div class="grid gap-4 md:grid-cols-2">
+          <label class="flex flex-col gap-1">
+            <span class="text-sm font-medium">Descuento máximo sin autorización (%)</span>
+            <input appInput type="number" min="0" max="100" step="0.5" formControlName="maxDiscountPercent"
+                   aria-describedby="discount-help" />
+            <span id="discount-help" class="text-xs text-muted">
+              Cualquier vendedor puede descontar hasta este porcentaje por producto; más allá, solo quien tiene el
+              permiso de dar descuentos.
+            </span>
+          </label>
+        </div>
+        <h2 id="horario" class="text-base font-bold tracking-tight mt-2 scroll-mt-24">Horario y moneda</h2>
         <div class="grid gap-4 md:grid-cols-2">
           <label class="flex flex-col gap-1">
             <span class="text-sm font-medium">Zona horaria</span>
@@ -217,16 +241,8 @@ const TIMEZONE_LABEL: Record<string, string> = {
               <option value="COP">Peso colombiano (COP)</option>
             </select>
           </label>
-          <label class="flex flex-col gap-1">
-            <span class="text-sm font-medium">Descuento máximo sin autorización (%)</span>
-            <input appInput type="number" min="0" max="100" step="0.5" formControlName="maxDiscountPercent"
-                   aria-describedby="discount-help" />
-            <span id="discount-help" class="text-xs text-muted">
-              Cualquier vendedor puede descontar hasta este porcentaje por producto; más allá, solo quien tiene el
-              permiso de dar descuentos.
-            </span>
-          </label>
         </div>
+        <h2 id="documentos" class="text-base font-bold tracking-tight mt-2 scroll-mt-24">Tiquete y documentos</h2>
         <!-- Decisión 331: un solo campo libre para el encabezado de tiquetes, pedidos, cotizaciones e informes. -->
         <label id="encabezado" class="flex flex-col gap-1 scroll-mt-24">
           <span class="text-sm font-medium">Encabezado de los documentos</span>
@@ -251,7 +267,7 @@ const TIMEZONE_LABEL: Record<string, string> = {
       <!-- Con Cotizaciones apagado (Fase 12a) sus valores se conservan pero no se muestran. -->
       @if (hasQuotes()) {
         <fieldset class="flex flex-col gap-4" [disabled]="!canEdit()">
-          <legend class="text-base font-semibold mb-2">Cotizaciones</legend>
+          <legend id="cotizaciones" class="text-base font-bold tracking-tight mb-2 scroll-mt-24">Cotizaciones</legend>
           <label class="flex flex-col gap-1 max-w-xs">
             <span class="text-sm font-medium">Días de vigencia por defecto</span>
             <input appInput type="number" min="1" max="365" step="1" formControlName="quoteValidityDays"
@@ -271,7 +287,7 @@ const TIMEZONE_LABEL: Record<string, string> = {
       <!-- Decisión 344: el mensaje con que se recuerda el fiado por WhatsApp. -->
       @if (hasCredit()) {
         <fieldset class="flex flex-col gap-4" [disabled]="!canEdit()">
-          <legend class="text-base font-semibold mb-2">Fiados</legend>
+          <legend id="fiados" class="text-base font-bold tracking-tight mb-2 scroll-mt-24">Fiados</legend>
           <div class="flex flex-col gap-1">
             <label for="credit-reminder" class="text-sm font-medium">Mensaje para recordar el fiado por WhatsApp</label>
             <textarea #reminderBox id="credit-reminder" formControlName="creditReminder" rows="4"
@@ -301,7 +317,7 @@ const TIMEZONE_LABEL: Record<string, string> = {
       <!-- Restaurante (Fase 12b-5): con Mesas apagado el valor se conserva pero no se muestra. -->
       @if (hasTables()) {
         <fieldset class="flex flex-col gap-4" [disabled]="!canEdit()">
-          <legend class="text-base font-semibold mb-2">Mesas</legend>
+          <legend id="mesas" class="text-base font-bold tracking-tight mb-2 scroll-mt-24">Mesas</legend>
           <label class="flex flex-col gap-1 max-w-xs">
             <span class="text-sm font-medium">Propina sugerida (%)</span>
             <input appInput type="number" min="0" max="20" step="1" formControlName="tipPercent"
@@ -314,7 +330,7 @@ const TIMEZONE_LABEL: Record<string, string> = {
       <!-- Medicamentos (Fase 13-3): aviso de vencimiento de los lotes. -->
       @if (hasMedicines()) {
         <fieldset class="flex flex-col gap-4" [disabled]="!canEdit()">
-          <legend class="text-base font-semibold mb-2">Vencimientos</legend>
+          <legend id="vencimientos" class="text-base font-bold tracking-tight mb-2 scroll-mt-24">Vencimientos</legend>
           <label class="flex flex-col gap-1 max-w-xs">
             <span class="text-sm font-medium">Avisar con cuántos meses de anticipación</span>
             <input appInput type="number" min="1" max="12" step="1" formControlName="expiryAlertMonths"
@@ -325,7 +341,11 @@ const TIMEZONE_LABEL: Record<string, string> = {
         </fieldset>
       }
       @if (canEdit()) {
-        <div class="flex justify-end">
+        <!-- Decisión 389: con cambios sin guardar, el botón acompaña al bajar por la página. -->
+        <div class="flex justify-end items-center gap-3 z-10 bottom-24" [class.save-bar]="form.dirty">
+          @if (form.dirty) {
+            <span class="text-sm text-muted">Tienes cambios sin guardar</span>
+          }
           <app-button type="submit" label="Guardar" [loading]="saving()" [disabled]="form.invalid || form.pristine" />
         </div>
       } @else {
@@ -334,27 +354,27 @@ const TIMEZONE_LABEL: Record<string, string> = {
     </form>
 
     @if (hasTables() && canEdit()) {
-      <app-consumption-tax-section />
+      <app-consumption-tax-section id="inc" class="block scroll-mt-24" />
     }
 
     @if (hasMedicines()) {
-      <app-technical-director-section class="block mt-4" />
+      <app-technical-director-section id="director" class="block mt-4 scroll-mt-24" />
     }
 
-    <app-branding-section />
+    <app-branding-section id="marca" class="block scroll-mt-24" />
 
-    <app-payment-methods-section [canEdit]="canEdit()" />
+    <app-payment-methods-section id="medios-pago" class="block scroll-mt-24" [canEdit]="canEdit()" />
 
     @if (canDigest()) {
-      <app-digest-settings />
+      <app-digest-settings id="resumen-aska" class="block scroll-mt-24" />
     }
 
     @if (canDirectPrint()) {
-      <app-printer-section />
+      <app-printer-section id="impresora" class="block scroll-mt-24" />
     }
 
     @if (isOwner()) {
-      <section class="card p-4 md:p-6 mt-6 max-w-2xl border border-danger" aria-labelledby="danger-title">
+      <section id="eliminar" class="card p-4 md:p-6 mt-6 max-w-2xl border border-danger scroll-mt-24" aria-labelledby="danger-title">
         <h2 id="danger-title" class="text-base font-bold tracking-tight text-danger">Eliminar el negocio</h2>
         <p class="text-sm text-muted mt-1">
           El negocio queda suspendido: nadie podrá entrar y se cierran todas las sesiones abiertas. Los datos no se
@@ -398,6 +418,11 @@ const TIMEZONE_LABEL: Record<string, string> = {
     .plans-cta-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 0.75rem;
       background: var(--xaska-panel-tile); color: var(--aska-amber); }
     .plans-cta-sub { color: var(--xaska-panel-muted); }
+    .save-bar { position: sticky; padding: 0.625rem 0.75rem; border-radius: 1rem; background: var(--surface);
+      border: 1px solid var(--surface-border); box-shadow: var(--elevation-card); }
+    .settings-chip { padding: 0.375rem 0.875rem; min-height: 2.25rem; border-radius: 9999px; font-size: 0.875rem;
+      font-weight: 600; background: var(--brand-soft); color: var(--brand-soft-text); }
+    .settings-chip:hover { filter: brightness(0.97); }
     .reminder-var { padding: 0.125rem 0.625rem; border-radius: 9999px; font: 600 0.8125rem/1.5rem ui-monospace, monospace;
       background: var(--brand-soft); color: var(--brand-soft-text); transition: transform var(--ui-duration) ease; }
     .reminder-var:hover:not(:disabled) { transform: var(--ui-lift); }
@@ -442,6 +467,11 @@ export class SettingsComponent implements OnInit {
   }
   protected readonly saving = signal(false);
   protected readonly sub = signal<Subscription | null>(null);
+  protected readonly index = computed(() => settingsIndex({
+    subscription: this.sub() !== null, quotes: this.hasQuotes(), credit: this.hasCredit(), tables: this.hasTables(),
+    medicines: this.hasMedicines(), canEdit: this.canEdit(), digest: this.canDigest(),
+    directPrint: this.canDirectPrint(), owner: this.isOwner(),
+  }));
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
     allowNegativeStock: [false],
@@ -529,6 +559,11 @@ export class SettingsComponent implements OnInit {
   protected restoreReminder(): void {
     this.form.controls.creditReminder.setValue(DEFAULT_REMINDER);
     this.form.controls.creditReminder.markAsDirty();
+  }
+
+  /** Salta a una parte de la página desde el índice (decisión 389). */
+  protected goTo(id: string): void {
+    globalThis.document?.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   openClose(): void {

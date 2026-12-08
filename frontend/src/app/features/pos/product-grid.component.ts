@@ -8,12 +8,14 @@ import { OfflineCatalogService } from '../../core/offline/offline-catalog.servic
 import { OfflineSalesService, isNetworkError } from '../../core/offline/offline-sales.service';
 import { formatCop } from '../../shared/money';
 import { stockLabel } from './pos-labels';
-import { GridCard, firstName, gridCards, initial } from './pos-cards';
+import { GridCard, firstName, gridCards, initial, matchesTerm } from './pos-cards';
 
 /** Pestaña de la cuadrícula: favoritos, todos o una categoría (por id). */
 export type GridTab = 'favorites' | 'all' | string;
 
 const PAGE_SIZE = 48;
+/** Pausa entre teclas antes de buscar (decisión 384). */
+const SEARCH_DELAY_MS = 250;
 
 const EMPTY_MODELS: PageResponse<ProductModelRow> = { content: [], page: 0, size: PAGE_SIZE, totalElements: 0, totalPages: 0 };
 
@@ -28,17 +30,20 @@ const EMPTY_MODELS: PageResponse<ProductModelRow> = { content: [], page: 0, size
   imports: [SkeletonComponent],
   template: `
     <nav class="chips flex gap-2 overflow-x-auto pb-2 shrink-0" aria-label="Categorías de productos">
-      <button type="button" class="chip" [attr.aria-pressed]="tab() === 'favorites'" (click)="select('favorites')">
+      <button type="button" class="chip" [attr.aria-pressed]="!searching() && tab() === 'favorites'" (click)="select('favorites')">
         <i class="pi pi-star-fill text-xs" aria-hidden="true"></i>Favoritos
       </button>
       @if (onlyCategories() === null) {
-        <button type="button" class="chip" [attr.aria-pressed]="tab() === 'all'" (click)="select('all')">Todos</button>
+        <button type="button" class="chip" [attr.aria-pressed]="!searching() && tab() === 'all'" (click)="select('all')">Todos</button>
       }
       @for (c of visibleCategories(); track c.id) {
-        <button type="button" class="chip" [attr.aria-pressed]="tab() === c.id" (click)="select(c.id)">{{ c.name }}</button>
+        <button type="button" class="chip" [attr.aria-pressed]="!searching() && tab() === c.id" (click)="select(c.id)">{{ c.name }}</button>
       }
     </nav>
 
+    @if (searching(); as term) {
+      <p class="text-sm text-muted pb-2 shrink-0" role="status">Productos con "{{ term }}" · toca el que es o pulsa Enter</p>
+    }
     <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden" [attr.aria-busy]="loading()">
       @if (loading() && cards().length === 0) {
         <div class="cards gap-2" aria-hidden="true">
@@ -48,9 +53,13 @@ const EMPTY_MODELS: PageResponse<ProductModelRow> = { content: [], page: 0, size
         </div>
       } @else if (cards().length === 0) {
         <div class="h-full min-h-32 flex flex-col items-center justify-center gap-2 text-center text-muted p-4">
-          <i class="pi text-2xl" [class.pi-star]="tab() === 'favorites'" [class.pi-box]="tab() !== 'favorites'"
+          <i class="pi text-2xl" [class.pi-star]="tab() === 'favorites' && !searching()"
+             [class.pi-box]="tab() !== 'favorites' || searching()"
              aria-hidden="true"></i>
-          @if (tab() === 'favorites') {
+          @if (searching(); as term) {
+            <p class="font-medium text-fg">No hay productos con "{{ term }}"</p>
+            <p class="text-sm max-w-xs">Revisa cómo está escrito o busca por otra palabra.</p>
+          } @else if (tab() === 'favorites') {
             <p class="font-medium text-fg">Aún no tienes favoritos</p>
             <p class="text-sm max-w-xs">En "Todos", toca la estrella de los productos que más vendes para tenerlos aquí.</p>
           } @else {
@@ -246,6 +255,11 @@ export class ProductGridComponent implements OnInit {
    * Mesas la carta no esconde favoritos.
    */
   readonly restrictFavorites = input(false);
+  /**
+   * Lo que se escribe en el campo de Vender (decisión 384): con letras, la cuadrícula muestra los productos de todas
+   * las categorías que coinciden con el nombre, el SKU o el código. Vacío, vuelve a la pestaña elegida.
+   */
+  readonly search = input('');
   readonly pick = output<Product>();
   /** Un modelo con tallas: el POS pregunta cuál. */
   readonly pickModel = output<ProductModelRow>();
@@ -261,6 +275,8 @@ export class ProductGridComponent implements OnInit {
     return only === null ? this.categories() : this.categories().filter((c) => only.includes(c.id));
   });
   protected readonly tab = signal<GridTab>('all');
+  /** Término de la búsqueda cuyos resultados se muestran (null = la pestaña normal). */
+  protected readonly searching = signal<string | null>(null);
   protected readonly loading = signal(false);
   private readonly loaded = signal<Product[]>([]);
   private readonly loadedModels = signal<ProductModelRow[]>([]);
@@ -277,7 +293,7 @@ export class ProductGridComponent implements OnInit {
    * pestañas, productos y modelos con tallas van juntos por nombre.
    */
   protected readonly cards = computed<GridCard[]>(() => {
-    if (this.tab() !== 'favorites') {
+    if (this.searching() !== null || this.tab() !== 'favorites') {
       return gridCards(this.loaded(), this.loadedModels(),
         firstName([this.moreProductsAfter(), this.moreModelsAfter()]));
     }
@@ -291,6 +307,23 @@ export class ProductGridComponent implements OnInit {
   private readonly favoriteSet = computed(() => new Set(this.favoriteIds()));
 
   constructor() {
+    // Decisión 384: al escribir un nombre se busca en todo el catálogo, con una pausa corta entre teclas.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    effect(() => {
+      const term = this.search().trim();
+      clearTimeout(timer);
+      untracked(() => {
+        if (!term) {
+          if (this.searching() !== null) {
+            this.searching.set(null);
+            this.select(this.tab());
+          }
+          return;
+        }
+        timer = setTimeout(() => this.loadSearch(term), SEARCH_DELAY_MS);
+      });
+    });
+    this.destroyRef.onDestroy(() => clearTimeout(timer));
     // Decisión 353: al quedarse sin internet o al volver, se recarga la pestaña abierta desde la copia o el servidor.
     let wasOffline: boolean | undefined;
     effect(() => {
@@ -334,7 +367,19 @@ export class ProductGridComponent implements OnInit {
     this.select(this.favoriteIds().length > 0 ? 'favorites' : 'all');
   }
 
+  /**
+   * Los productos que coinciden con lo escrito, cuando ya llegaron los resultados de ese mismo término; null mientras
+   * se buscan (Vender decide qué hacer con Enter, decisión 384).
+   */
+  searchMatches(term: string): Product[] | null {
+    if (this.loading() || this.searching() !== term.trim()) {
+      return null;
+    }
+    return this.loaded();
+  }
+
   select(tab: GridTab): void {
+    this.searching.set(null);
     this.tab.set(tab);
     this.page = 0;
     this.hasMore.set(false);
@@ -381,6 +426,53 @@ export class ProductGridComponent implements OnInit {
       this.hasMore.set(false);
     }
     this.loading.set(false);
+  }
+
+  private loadSearch(term: string): void {
+    const seq = ++this.requestSeq;
+    this.searching.set(term);
+    this.hasMore.set(false);
+    this.moreProductsAfter.set(null);
+    this.moreModelsAfter.set(null);
+    const only = this.onlyCategories();
+    const sells = (categoryId: string | null): boolean =>
+      only === null || (categoryId !== null && only.includes(categoryId));
+    if (this.offline()) {
+      this.loaded.set(this.offlineCatalog.gridProducts(null).filter((p) => sells(p.categoryId) && matchesTerm(p, term)));
+      this.loadedModels.set([]);
+      this.loading.set(false);
+      return;
+    }
+    this.loading.set(true);
+    this.loaded.set([]);
+    this.loadedModels.set([]);
+    const query = { page: 0, size: PAGE_SIZE, sort: 'name,asc', search: term };
+    forkJoin({
+      products: this.catalog.products({ ...query, includeVariants: false }),
+      models: this.catalog.productModels(query).pipe(catchError(() => of(EMPTY_MODELS))),
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ products, models }) => {
+          if (seq !== this.requestSeq) {
+            return;
+          }
+          this.loaded.set(products.content.filter((p) => p.active && sells(p.categoryId)));
+          // Los modelos con tallas no traen su categoría: con una carta o una sede que no vende todo, no salen aquí.
+          this.loadedModels.set(only === null ? models.content.filter((m) => m.active) : []);
+          this.loading.set(false);
+        },
+        error: (error: unknown) => {
+          if (seq !== this.requestSeq) {
+            return;
+          }
+          this.loading.set(false);
+          if (isNetworkError(error) && this.offlineCatalog.ready()) {
+            this.offlineSales.noteNetworkError();
+            this.loaded.set(this.offlineCatalog.gridProducts(null).filter((p) => sells(p.categoryId) && matchesTerm(p, term)));
+          }
+        },
+      });
   }
 
   private loadPage(): void {

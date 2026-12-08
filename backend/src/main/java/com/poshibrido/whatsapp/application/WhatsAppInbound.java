@@ -40,6 +40,7 @@ public class WhatsAppInbound {
     private final WhatsAppClient client;
     private final WhatsAppProperties properties;
     private final WhatsAppClosing closing;
+    private final WhatsAppAlerts alerts;
     private final ScheduledExecutorService executor = Executors.newScheduledThreadPool(2, runnable -> {
         Thread thread = new Thread(runnable, "whatsapp-agent");
         thread.setDaemon(true);
@@ -49,8 +50,9 @@ public class WhatsAppInbound {
     private final Map<UUID, Object> locks = new ConcurrentHashMap<>();
 
     public WhatsAppInbound(WhatsAppConversations conversations, WhatsAppAgent agent, WhatsAppClient client,
-                           WhatsAppProperties properties, WhatsAppClosing closing) {
+                           WhatsAppProperties properties, WhatsAppClosing closing, WhatsAppAlerts alerts) {
         this.closing = closing;
+        this.alerts = alerts;
         this.conversations = conversations;
         this.agent = agent;
         this.client = client;
@@ -92,8 +94,10 @@ public class WhatsAppInbound {
             if (closing.answer(in, body)) {
                 return;
             }
+            Optional<Conversation> before = conversations.find(in.from(), in.userId());
             Optional<Conversation> stored = conversations.inbound(in.from(), in.userId(), in.profileName(),
                     in.waMessageId(), body);
+            stored.ifPresent(c -> alertFor(before, c, body));
             if (stored.isEmpty() || stored.get().status() != Status.BOT) {
                 return;
             }
@@ -105,6 +109,18 @@ public class WhatsAppInbound {
             }
         } catch (RuntimeException ex) {
             log.error("No se pudo procesar un mensaje de WhatsApp", ex);
+        }
+    }
+
+    /**
+     * Avisos de la línea (decisión 391): primera vez que escribe (o vuelve tras cerrarse) es una conversación nueva;
+     * si la atiende una persona, que escribió de nuevo.
+     */
+    private void alertFor(Optional<Conversation> before, Conversation now, String body) {
+        if (before.isEmpty() || before.get().status() == Status.CLOSED) {
+            alerts.notify(now, WhatsAppAlerts.Event.NEW, body);
+        } else if (now.status() == Status.HUMAN) {
+            alerts.notify(now, WhatsAppAlerts.Event.REPLY, body);
         }
     }
 

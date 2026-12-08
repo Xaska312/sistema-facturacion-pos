@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -35,12 +36,14 @@ public class AskaWebChat {
     private final WhatsAppAgent agent;
     private final AskaWebProperties properties;
     private final WhatsAppClosing closing;
+    private final WhatsAppAlerts alerts;
     private final Map<String, Window> windows = new ConcurrentHashMap<>();
     private final Map<UUID, Object> locks = new ConcurrentHashMap<>();
 
     public AskaWebChat(WhatsAppConversations conversations, WhatsAppAgent agent, AskaWebProperties properties,
-                       WhatsAppClosing closing) {
+                       WhatsAppClosing closing, WhatsAppAlerts alerts) {
         this.closing = closing;
+        this.alerts = alerts;
         this.conversations = conversations;
         this.agent = agent;
         this.properties = properties;
@@ -67,7 +70,14 @@ public class AskaWebChat {
         }
         limitIp(ip);
         Instant before = Instant.now();
+        Optional<Conversation> previous = conversations.byWebSession(session);
         Conversation conversation = conversations.webInbound(session, body);
+        // Avisos de la línea (decisión 391), como en WhatsApp.
+        if (previous.isEmpty() || previous.get().status() == Status.CLOSED) {
+            alerts.notify(conversation, WhatsAppAlerts.Event.NEW, body);
+        } else if (conversation.status() == Status.HUMAN) {
+            alerts.notify(conversation, WhatsAppAlerts.Event.REPLY, body);
+        }
         synchronized (locks.computeIfAbsent(conversation.id(), k -> new Object())) {
             conversation = conversations.get(conversation.id());
             if (conversation.status() == Status.BOT) {

@@ -98,7 +98,7 @@ test('Vendedor: abre su caja y vende; consulta clientes sin crearlos', async ({ 
   await page.getByLabel('Base de efectivo').fill('20000');
   await page.getByRole('button', { name: 'Abrir caja' }).click();
 
-  const scanner = page.getByPlaceholder(/Escanea o escribe/);
+  const scanner = page.getByPlaceholder(/Escanea el código/);
   await expect(scanner).toBeEnabled();
   await scanner.fill(business.sku);
   await scanner.press('Enter');

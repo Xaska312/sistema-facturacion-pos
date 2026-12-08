@@ -118,6 +118,21 @@ public class MailTemplates {
                 properties.link("/plataforma/whatsapp?c=" + conversationId), null);
     }
 
+    /**
+     * Aviso de la línea de atención para una persona de la consola (decisión 391): quién escribió, qué pasó y su
+     * último mensaje. Sin conversación (la prueba), sin botón.
+     */
+    public MailMessage whatsappAlert(String to, String who, String contact, String what, String snippet,
+                                     String conversationId) {
+        List<String> paragraphs = new java.util.ArrayList<>();
+        paragraphs.add(who + (contact == null ? "" : " (" + contact + ")") + " " + what + ".");
+        paragraphs.add("«" + snippet + "»");
+        paragraphs.add("Puedes cambiar de qué te avisamos en la consola de WhatsApp → Avisos.");
+        return message(to, "Línea de atención: " + who + " " + what, "whatsapp-aviso", "Hola:", paragraphs,
+                conversationId == null ? null : "Abrir la conversación",
+                conversationId == null ? null : properties.link("/plataforma/whatsapp?c=" + conversationId), null);
+    }
+
     public MailMessage tenantReactivated(String to, String ownerName, String businessName) {
         return message(to, businessName + " está activo de nuevo", "negocio-reactivado",
                 "Hola, " + ownerName + ":",

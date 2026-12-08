@@ -67,6 +67,13 @@ class WhatsAppAgentIT extends IntegrationTest {
         when(ai.available()).thenReturn(true);
         when(ai.model()).thenReturn("claude-haiku-5-5");
         when(whatsapp.sendText(anyString(), anyString())).thenAnswer(i -> "wamid.salida-" + UUID.randomUUID());
+        jdbc.update("DELETE FROM platform.wa_alert_prefs");
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void noAlerts() {
+        // Los avisos de la línea (decisión 391) quedan apagados para las demás pruebas.
+        jdbc.update("DELETE FROM platform.wa_alert_prefs");
     }
 
     private static Map<String, Object> usage() {
@@ -533,5 +540,136 @@ class WhatsAppAgentIT extends IntegrationTest {
     void onlyPlatformAdminsSeeTheConversations() throws Exception {
         Session owner = api.newTenant("wa-ajeno").tenant();
         api.getWith(owner, "/api/v1/platform/whatsapp/conversations").andExpect(status().isForbidden());
+    }
+
+    // ------------------------------------------------------------------ avisos de la línea (decisión 391)
+
+    private static final String ALERTS = "/api/v1/platform/whatsapp/alerts";
+
+    private void plainReply() {
+        doReturn(Map.of("stop_reason", "end_turn", "usage", usage(), "content",
+                List.of(Map.of("type", "text", "text", "¡Hola! Cuéntame de tu negocio."))))
+                .when(ai).send(any());
+    }
+
+    @Test
+    void alertPreferencesAreSavedAndChecked() throws Exception {
+        Session admin = platformAdmin();
+        api.putWith(admin, ALERTS, """
+                {"events":"HANDOFF","email":false,"whatsapp":false}""").andExpect(status().isOk());
+        api.getWith(admin, ALERTS).andExpect(status().isOk())
+                .andExpect(jsonPath("$.prefs.events").value("HANDOFF"))
+                .andExpect(jsonPath("$.template").value("xaska_aviso_atencion"));
+        api.putWith(admin, ALERTS, """
+                {"events":"ALL","email":true,"whatsapp":true,"whatsappPhone":"300 123 4567","quietFrom":22,"quietTo":7}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.prefs.whatsappPhone").value("573001234567"))
+                .andExpect(jsonPath("$.prefs.quietFrom").value(22));
+        api.putWith(admin, ALERTS, """
+                {"events":"ALL","email":false,"whatsapp":true}""").andExpect(status().isUnprocessableEntity());
+        api.putWith(admin, ALERTS, """
+                {"events":"ALL","email":false,"whatsapp":true,"whatsappPhone":"324 556 0729"}""")
+                .andExpect(status().isUnprocessableEntity());
+        api.putWith(admin, ALERTS, """
+                {"events":"TODO","email":false,"whatsapp":false}""").andExpect(status().isUnprocessableEntity());
+        Session owner = api.newTenant("wa-avisos").tenant();
+        api.getWith(owner, ALERTS).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void alertsNewConversationsAndRepliesToAPersonByWhatsAppAndEmail() throws Exception {
+        plainReply();
+        Session admin = platformAdmin();
+        api.putWith(admin, ALERTS, """
+                {"events":"ALL","email":true,"whatsapp":true,"whatsappPhone":"3001112233"}""").andExpect(status().isOk());
+        String phone = "57301" + (System.nanoTime() % 10_000_000);
+        int mails = mailbox.sentTo(com.poshibrido.support.TestApi.PLATFORM_ADMIN_EMAIL).size();
+
+        signed(message(phone, "wamid.aviso1-" + phone, "Hola, tengo una panadería")).andExpect(status().isOk());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<String>> params = ArgumentCaptor.forClass(List.class);
+        verify(whatsapp).sendTemplate(eq("573001112233"), eq("xaska_aviso_atencion"), eq("es"), params.capture());
+        assertThat(params.getValue()).containsExactly("Marta (+" + phone + ")", "escribió por WhatsApp",
+                "Hola, tengo una panadería");
+        assertThat(mailbox.sentTo(com.poshibrido.support.TestApi.PLATFORM_ADMIN_EMAIL)).hasSize(mails + 1);
+        assertThat(mailbox.sentTo(com.poshibrido.support.TestApi.PLATFORM_ADMIN_EMAIL).getLast().subject())
+                .contains("Marta escribió por WhatsApp");
+
+        // Sigue escribiendo con Aska: no es nuevo, no avisa.
+        clearInvocations(whatsapp);
+        signed(message(phone, "wamid.aviso2-" + phone, "Vendemos pan y tortas")).andExpect(status().isOk());
+        verify(whatsapp, never()).sendTemplate(anyString(), anyString(), anyString(), any());
+
+        // La toma una persona y el cliente escribe dos veces seguidas: un solo aviso.
+        UUID id = UUID.fromString(jdbc.queryForObject(
+                "SELECT CAST(id AS text) FROM platform.wa_conversations WHERE phone = ?", String.class, phone));
+        api.postEmpty(admin, "/api/v1/platform/whatsapp/conversations/" + id + "/take").andExpect(status().isOk());
+        signed(message(phone, "wamid.aviso3-" + phone, "¿Me llamas?")).andExpect(status().isOk());
+        signed(message(phone, "wamid.aviso4-" + phone, "Estoy en el local")).andExpect(status().isOk());
+        verify(whatsapp, times(1)).sendTemplate(eq("573001112233"), eq("xaska_aviso_atencion"), eq("es"),
+                params.capture());
+        assertThat(params.getValue().get(1)).isEqualTo("escribió de nuevo por WhatsApp y la atiende una persona");
+    }
+
+    @Test
+    void withOnlyHandoffsANewConversationDoesNotAlertAndTheTestAlertReportsTheChannels() throws Exception {
+        plainReply();
+        Session admin = platformAdmin();
+        api.putWith(admin, ALERTS, """
+                {"events":"HANDOFF","email":false,"whatsapp":true,"whatsappPhone":"3001112233"}""")
+                .andExpect(status().isOk());
+        String phone = "57302" + (System.nanoTime() % 10_000_000);
+        clearInvocations(whatsapp);
+        signed(message(phone, "wamid.aviso5-" + phone, "Hola")).andExpect(status().isOk());
+        verify(whatsapp, never()).sendTemplate(anyString(), anyString(), anyString(), any());
+
+        api.postEmpty(admin, ALERTS + "/test").andExpect(status().isOk())
+                .andExpect(jsonPath("$.channels[0]").value("WhatsApp"));
+        verify(whatsapp).sendTemplate(eq("573001112233"), eq("xaska_aviso_atencion"), eq("es"), any());
+
+        api.putWith(admin, ALERTS, """
+                {"events":"OFF","email":false,"whatsapp":false}""").andExpect(status().isOk());
+        api.postEmpty(admin, ALERTS + "/test").andExpect(status().isUnprocessableEntity());
+    }
+
+    // ------------------------------------------------------------------ archivos desde la consola (decisión 392)
+
+    @Test
+    void aPersonSendsAPdfFromTheConsoleWithinTheWindow() throws Exception {
+        plainReply();
+        when(whatsapp.sendMedia(anyString(), anyString(), any(), anyString(), anyString(), any()))
+                .thenReturn("wamid.archivo-1");
+        Session admin = platformAdmin();
+        String phone = "57303" + (System.nanoTime() % 10_000_000);
+        signed(message(phone, "wamid.adj1-" + phone, "Hola, me envías la cotización?")).andExpect(status().isOk());
+        UUID id = UUID.fromString(jdbc.queryForObject(
+                "SELECT CAST(id AS text) FROM platform.wa_conversations WHERE phone = ?", String.class, phone));
+        String path = "/api/v1/platform/whatsapp/conversations/" + id + "/attachment";
+        byte[] pdf = "%PDF-1.4 cotizacion".getBytes(StandardCharsets.UTF_8);
+
+        api.uploadNamed(admin, path, "file", "C:\\fakepath\\Cotizacion-EQ-005.pdf", pdf, "caption", "Te envío la cotización")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conversation.status").value("HUMAN"))
+                .andExpect(content().string(containsString("📎 Cotizacion-EQ-005.pdf")));
+        verify(whatsapp).sendMedia(eq(phone), eq("document"), eq(pdf), eq("application/pdf"),
+                eq("Cotizacion-EQ-005.pdf"), eq("Te envío la cotización"));
+
+        // Un .exe con nombre de PDF, un tipo que no se acepta o un archivo vacío no salen.
+        api.uploadNamed(admin, path, "file", "virus.pdf", new byte[] {'M', 'Z', 0, 0}).andExpect(status().isUnprocessableEntity());
+        api.uploadNamed(admin, path, "file", "datos.zip", new byte[] {'P', 'K', 3, 4}).andExpect(status().isUnprocessableEntity());
+        // Pasadas 24 horas desde su último mensaje, tampoco.
+        jdbc.update("UPDATE platform.wa_conversations SET last_inbound_at = now() - interval '2 days' WHERE id = ?", id);
+        api.uploadNamed(admin, path, "file", "otra.pdf", pdf).andExpect(status().isUnprocessableEntity());
+        verify(whatsapp, times(1)).sendMedia(anyString(), anyString(), any(), anyString(), anyString(), any());
+    }
+
+    @Test
+    void theWebChatDoesNotTakeFilesYet() throws Exception {
+        Session admin = platformAdmin();
+        UUID id = conversations.webInbound(UUID.randomUUID(), "Hola desde la web").id();
+        api.uploadNamed(admin, "/api/v1/platform/whatsapp/conversations/" + id + "/attachment", "file", "a.pdf",
+                "%PDF-1.4".getBytes(StandardCharsets.UTF_8)).andExpect(status().isUnprocessableEntity())
+                .andExpect(content().string(containsString("Pídele su WhatsApp")));
+        verify(whatsapp, never()).sendMedia(anyString(), anyString(), any(), anyString(), anyString(), any());
     }
 }

@@ -89,3 +89,27 @@ export function waWindowNote(c: Pick<WaConversation, 'lastInboundAt'>): string {
     ? 'Pasaron más de 24 horas desde su último mensaje: WhatsApp no deja escribirle con texto libre hasta que vuelva a escribir.'
     : 'Todavía no ha respondido: WhatsApp solo deja escribirle con texto libre cuando conteste. Cuando lo haga, le respondes aquí.';
 }
+
+/** Lo que se puede enviar desde la consola (decisión 392), como lo acepta el servidor. */
+export const WA_ATTACH_ACCEPT = '.pdf,.jpg,.jpeg,.png,.xlsx,.docx';
+const MB = 1024 * 1024;
+
+/** Por qué no se puede enviar este archivo, o null si se puede (el servidor lo vuelve a revisar). */
+export function waAttachProblem(file: Pick<File, 'name' | 'size'>): string | null {
+  const ext = file.name.includes('.') ? file.name.slice(file.name.lastIndexOf('.') + 1).toLowerCase() : '';
+  const image = ['jpg', 'jpeg', 'png'].includes(ext);
+  if (!image && !['pdf', 'xlsx', 'docx'].includes(ext)) {
+    return 'Solo se pueden enviar PDF, fotos (JPG o PNG), Excel (.xlsx) o Word (.docx).';
+  }
+  if (file.size === 0) {
+    return 'El archivo está vacío.';
+  }
+  const max = image ? 5 : 10;
+  return file.size > max * MB ? `El archivo pesa más de ${max} MB, el máximo de WhatsApp para este tipo.` : null;
+}
+
+/** "Cotizacion.pdf · 245 KB" para mostrar el archivo elegido. */
+export function waFileLabel(file: Pick<File, 'name' | 'size'>): string {
+  const size = file.size >= MB ? `${(file.size / MB).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+  return `${file.name} · ${size}`;
+}

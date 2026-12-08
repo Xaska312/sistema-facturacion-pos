@@ -1,4 +1,4 @@
-import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ToastService } from '../../shared/ui/toast.service';
@@ -130,8 +130,15 @@ interface Picking {
                 }
               </nav>
             }
+            <!-- Decisión 390: buscar el plato o la bebida por el nombre en vez de recorrer las categorías. -->
+            <div class="relative shrink-0 mb-2">
+              <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" aria-hidden="true"></i>
+              <input appInput type="search" class="w-full !pl-9 min-h-11" [ngModel]="term()" (ngModelChange)="term.set($event)"
+                     (keydown.enter)="pickTyped($event)" (keydown.escape)="clearTerm($event)" autocomplete="off"
+                     placeholder="Buscar en la carta: escribe el nombre (ej.: limonada)" aria-label="Buscar producto para pedir" />
+            </div>
             <app-product-grid class="flex-1 min-h-0" [favoriteIds]="favorites()" [onlyCategories]="menuCategories()"
-                              (pick)="pick($event)" (pickModel)="openModel($event)" (favoriteToggle)="toggleFavorite($event)" />
+                              [search]="term()" (pick)="pick($event)" (pickModel)="openModel($event)" (favoriteToggle)="toggleFavorite($event)" />
           </section>
         }
 
@@ -563,6 +570,9 @@ export class TabComponent implements OnInit, HasUnsavedChanges {
   protected readonly pendingCount = computed(() => this.pending().reduce((n, p) => n + p.quantity, 0));
   protected readonly pendingSum = computed(() => pendingTotal(this.pending()));
   protected readonly pane = signal<'tab' | 'add'>('tab');
+  /** Lo que se escribe en "Buscar en la carta" (decisión 390); la lista de productos muestra solo lo que coincide. */
+  protected readonly term = signal('');
+  private readonly grid = viewChild(ProductGridComponent);
   protected readonly saving = signal(false);
   protected readonly favorites = signal<string[]>([]);
   private readonly modifierCatalog = signal<PosModifierCatalog | null>(null);
@@ -653,6 +663,7 @@ export class TabComponent implements OnInit, HasUnsavedChanges {
   }
 
   protected chooseMenu(id: string | null): void {
+    this.term.set('');
     this.menuId.set(id);
     saveMenuChoice(id);
   }
@@ -690,6 +701,26 @@ export class TabComponent implements OnInit, HasUnsavedChanges {
   }
 
   // ------------------------------------------------------------------ pedir
+
+  /**
+   * Enter en la búsqueda: si queda un solo producto, se pide y se limpia el campo; con varios, se tocan en la lista.
+   * Tocar un resultado no borra lo escrito, para pedir otro parecido (limonada de coco, luego de mango).
+   */
+  protected pickTyped(event: Event): void {
+    event.preventDefault();
+    const matches = this.grid()?.searchMatches(this.term().trim()) ?? null;
+    if (matches?.length === 1) {
+      this.pick(matches[0]);
+      this.term.set('');
+    }
+  }
+
+  protected clearTerm(event: Event): void {
+    if (this.term()) {
+      event.stopPropagation();
+      this.term.set('');
+    }
+  }
 
   protected pick(product: Product): void {
     this.addById(product.id);

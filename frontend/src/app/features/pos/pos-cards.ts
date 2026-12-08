@@ -34,6 +34,45 @@ export function initial(name: string): string {
   return match ? match[0].toLocaleUpperCase('es') : '·';
 }
 
+/**
+ * Lo escrito en Vender coincide con el producto (decisión 384): cada palabra está en el nombre o el SKU, sin importar
+ * mayúsculas ni tildes ("arroz 500" encuentra "Arroz Roa 500 g").
+ */
+export function matchesTerm(product: Pick<Product, 'name' | 'sku'>, term: string): boolean {
+  const haystack = fold(`${product.name} ${product.sku}`);
+  return fold(term).split(/\s+/).filter(Boolean).every((word) => haystack.includes(word));
+}
+
+/**
+ * Lo escrito parece un nombre y no un código (decisión 384): tiene al menos dos caracteres y alguna letra, y no es la
+ * forma "3*código" del lector.
+ */
+export function looksLikeName(text: string): boolean {
+  const t = text.trim();
+  return t.length >= 2 && /\p{L}/u.test(t) && !/^\d+(?:[.,]\d+)?\*/.test(t);
+}
+
+/**
+ * Qué hacer con Enter cuando se escribió un nombre (decisión 384): el producto con ese SKU exacto, o el único que
+ * coincide; si hay varios, se elige en la lista; si ninguno (o aún no llegan), se busca como código.
+ */
+export function pickFromMatches(matches: readonly Product[] | null, text: string)
+  : { kind: 'add'; product: Product } | { kind: 'choose'; count: number } | { kind: 'code' } {
+  if (matches === null || matches.length === 0) {
+    return { kind: 'code' };
+  }
+  const sku = text.trim().toLocaleUpperCase('es');
+  const exact = matches.find((p) => p.sku.toLocaleUpperCase('es') === sku);
+  if (exact) {
+    return { kind: 'add', product: exact };
+  }
+  return matches.length === 1 ? { kind: 'add', product: matches[0] } : { kind: 'choose', count: matches.length };
+}
+
+function fold(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es');
+}
+
 function byName(a: string, b: string): number {
   return a.localeCompare(b, 'es', { sensitivity: 'base' });
 }

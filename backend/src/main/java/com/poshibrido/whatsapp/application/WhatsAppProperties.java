@@ -16,14 +16,19 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param followupTemplate plantilla aprobada en Meta para escribirle primero a un cliente (decisión 371)
  * @param templateLanguage idioma de esa plantilla en Meta ("es")
  * @param retentionMonths  meses sin mensajes tras los que se borra una conversación (decisión 372)
+ * @param alertTemplate plantilla aprobada en Meta para avisarle a una persona de la consola en su WhatsApp (decisión 391)
  */
 @ConfigurationProperties(prefix = "app.whatsapp")
 public record WhatsAppProperties(String verifyToken, String appSecret, String accessToken, String phoneNumberId,
                                  String graphVersion, String handoffEmail, Boolean async, String followupTemplate,
-                                 String templateLanguage, Integer retentionMonths) {
+                                 String templateLanguage, Integer retentionMonths, String alertTemplate) {
 
     public String followup() {
         return present(followupTemplate) ? followupTemplate.strip() : "xaska_seguimiento";
+    }
+
+    public String alert() {
+        return present(alertTemplate) ? alertTemplate.strip() : "xaska_aviso_atencion";
     }
 
     public String language() {

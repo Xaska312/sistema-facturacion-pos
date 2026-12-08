@@ -54,6 +54,102 @@ public class WhatsAppConsole {
         return conversations.detail(id);
     }
 
+    /** Un archivo que se puede enviar por WhatsApp: su tipo para Meta y si va como documento o imagen. */
+    record AttachmentType(String mime, String kind, long maxBytes) {
+    }
+
+    static final long MAX_DOCUMENT = 10L * 1024 * 1024;
+    /** Meta no acepta imágenes de más de 5 MB. */
+    static final long MAX_IMAGE = 5L * 1024 * 1024;
+    static final int MAX_CAPTION = 1000;
+    private static final java.util.Map<String, AttachmentType> ATTACHMENTS = java.util.Map.of(
+            "pdf", new AttachmentType("application/pdf", "document", MAX_DOCUMENT),
+            "jpg", new AttachmentType("image/jpeg", "image", MAX_IMAGE),
+            "jpeg", new AttachmentType("image/jpeg", "image", MAX_IMAGE),
+            "png", new AttachmentType("image/png", "image", MAX_IMAGE),
+            "xlsx", new AttachmentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "document",
+                    MAX_DOCUMENT),
+            "docx", new AttachmentType("application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "document", MAX_DOCUMENT));
+
+    /**
+     * Envía un archivo desde la consola (decisión 392): una cotización en PDF, una foto o un Excel, con un texto
+     * opcional. Como al responder, solo dentro de las 24 horas y la conversación queda con una persona. En el chat de
+     * xaska.co todavía no: no hay dónde guardar el archivo para mostrárselo.
+     */
+    public Detail attach(UUID id, String originalName, byte[] content, String caption) {
+        Conversation conversation = conversations.get(id);
+        if (conversation.web()) {
+            throw new BusinessRuleException("En el chat de xaska.co todavía no se pueden enviar archivos. Pídele su "
+                    + "WhatsApp y envíaselo por ahí.");
+        }
+        conversations.requireWindow(conversation);
+        String filename = fileName(originalName);
+        String extension = filename.contains(".") ? filename.substring(filename.lastIndexOf('.') + 1).toLowerCase() : "";
+        AttachmentType type = ATTACHMENTS.get(extension);
+        if (type == null) {
+            throw new BusinessRuleException("Solo se pueden enviar PDF, fotos (JPG o PNG), Excel (.xlsx) o Word (.docx).");
+        }
+        if (content == null || content.length == 0) {
+            throw new BusinessRuleException("El archivo está vacío.");
+        }
+        if (content.length > type.maxBytes()) {
+            throw new BusinessRuleException("El archivo pesa más de " + type.maxBytes() / (1024 * 1024)
+                    + " MB, el máximo de WhatsApp para este tipo.");
+        }
+        if (!looksLike(extension, content)) {
+            throw new BusinessRuleException("El archivo no es un " + extension.toUpperCase() + " válido.");
+        }
+        String text = caption == null || caption.isBlank() ? null : caption.strip();
+        if (text != null && text.length() > MAX_CAPTION) {
+            text = text.substring(0, MAX_CAPTION);
+        }
+        String waId;
+        try {
+            waId = client.sendMedia(conversation.target(), type.kind(), content, type.mime(), filename, text);
+        } catch (WhatsAppClient.SendException ex) {
+            throw new BusinessRuleException(ex.getMessage());
+        }
+        conversations.outbound(id, "HUMAN", "📎 " + filename + (text == null ? "" : "\n" + text), waId);
+        if (conversation.status() != Status.HUMAN) {
+            conversations.setStatus(id, Status.HUMAN);
+        }
+        return conversations.detail(id);
+    }
+
+    /** El nombre sin carpetas ni caracteres raros, como lo verá el cliente (máximo 120). */
+    static String fileName(String original) {
+        String name = original == null ? "" : original.replace('\\', '/');
+        name = name.substring(name.lastIndexOf('/') + 1).replaceAll("[\\p{Cntrl}\"<>|?*:]", "").strip();
+        if (name.isEmpty()) {
+            name = "archivo";
+        }
+        return name.length() > 120 ? name.substring(name.length() - 120) : name;
+    }
+
+    /** Los primeros bytes dicen qué es: así no se envía, por ejemplo, un .exe renombrado a .pdf. */
+    static boolean looksLike(String extension, byte[] c) {
+        return switch (extension) {
+            case "pdf" -> starts(c, '%', 'P', 'D', 'F');
+            case "png" -> starts(c, 0x89, 'P', 'N', 'G');
+            case "jpg", "jpeg" -> starts(c, 0xFF, 0xD8, 0xFF);
+            case "xlsx", "docx" -> starts(c, 'P', 'K', 3, 4);
+            default -> false;
+        };
+    }
+
+    private static boolean starts(byte[] c, int... prefix) {
+        if (c.length < prefix.length) {
+            return false;
+        }
+        for (int i = 0; i < prefix.length; i++) {
+            if ((c[i] & 0xFF) != prefix[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** El texto de la plantilla de seguimiento tal como se aprobó en Meta; {{1}} nombre, {{2}} negocio (decisión 371). */
     public static final String FOLLOWUP_TEXT = "Hola {{1}}, soy Daniel de XASKA. Te escribo para saber cómo te va con "
             + "XASKA POS en {{2}}. ¿Tienes alguna duda o hay algo en lo que te podamos ayudar? Responde este mensaje y "

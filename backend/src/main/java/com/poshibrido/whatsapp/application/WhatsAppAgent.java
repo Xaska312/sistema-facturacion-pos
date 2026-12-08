@@ -51,6 +51,7 @@ public class WhatsAppAgent {
     private final WhatsAppProperties properties;
     private final MailTemplates templates;
     private final Mailer mailer;
+    private final WhatsAppAlerts alerts;
 
     /** La respuesta del agente, si pasó la conversación a una persona y si la cerró (la persona se despidió). */
     public record Reply(String text, boolean handedOff, boolean closed) {
@@ -140,6 +141,7 @@ public class WhatsAppAgent {
                 : conversation.phone() != null ? "+" + conversation.phone() : "usuario de WhatsApp sin número";
         mailer.send(templates.whatsappHandoff(properties.handoffTo(), who, phone, reason,
                 summary, conversation.id().toString()));
+        alerts.notify(conversation, WhatsAppAlerts.Event.HANDOFF, "Motivo: " + (reason == null ? "no indicado" : reason));
     }
 
     // ------------------------------------------------------------------ conversación

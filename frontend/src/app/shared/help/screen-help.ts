@@ -19,7 +19,7 @@ export const SCREEN_HELP: Readonly<Record<string, HelpTopic>> = {
     manual: 'tablero',
     title: 'Inicio',
     tips: [
-      'Los botones de arriba llevan a lo que más usas: vender, tu caja y los reportes.',
+      'En el botón grande ves cuánto vendiste y cuánto ganaste hoy; los demás llevan a lo que más usas.',
       'Si eres el dueño, la lista de primeros pasos te guía hasta tu primera venta.',
       'En el tablero cambia el periodo (hoy, 7 días, mes…) y la sucursal; el enlace se puede compartir.',
       'Las alertas de existencias te avisan qué productos reponer.',
@@ -82,7 +82,7 @@ export const SCREEN_HELP: Readonly<Record<string, HelpTopic>> = {
     manual: 'crear-producto',
     title: 'Productos',
     tips: [
-      'Crea productos uno a uno (solo hacen falta el nombre y el precio) o impórtalos desde una plantilla de Excel.',
+      'Crea productos uno a uno (nombre, precio y código de barras; lo demás en "Más opciones") o impórtalos desde Excel.',
       'Deja marcado "Llevar control de existencias" en lo que tienes en bodega; los servicios no lo necesitan.',
       'Un producto puede tener varios códigos de barras y presentaciones (por ejemplo, caja de 24).',
       'Desactivar un producto lo oculta del POS sin borrar su historia.',
@@ -190,8 +190,8 @@ export const SCREEN_HELP: Readonly<Record<string, HelpTopic>> = {
     tips: [
       'Toca una mesa libre (verde) para abrir su cuenta; una ocupada para pedir, mover, unir o cobrar.',
       'Los colores dicen en qué va cada mesa: gris pidiendo, amarillo en cocina, azul platos listos, morado comiendo y rojo pidió la cuenta.',
-      'Lo que pides queda pendiente hasta tocar "Agregar a la cuenta" (o "Enviar a cocina" si tienes cocina).',
-      'Cobrar abre Vender con los productos de la cuenta; al terminar, la mesa queda libre.',
+      'En la cuenta, escribe el nombre en "Buscar en la carta" (ej.: limonada); con uno solo, Enter lo pide.',
+      'Lo pedido queda pendiente hasta "Agregar a la cuenta" o "Enviar a cocina"; Cobrar abre Vender y libera la mesa.',
     ],
   },
   '/app/mesas/configurar': {
@@ -498,7 +498,7 @@ export const SCREEN_HELP: Readonly<Record<string, HelpTopic>> = {
     manual: 'ajustes',
     title: 'Ajustes del negocio',
     tips: [
-      'El tipo de negocio y sus módulos deciden lo que ves en el dock y en el inicio; solo el dueño los cambia.',
+      'Usa "En esta página", arriba, para ir directo a cada parte. El tipo de negocio y sus módulos solo los cambia el dueño.',
       'Indica si tus precios ya incluyen el IVA y si se puede vender sin existencias.',
       'El encabezado de los documentos sale debajo del nombre del negocio (un dato por renglón: NIT, dirección, celular) y el pie del recibo al final de cada tiquete (horarios o redes sociales).',
       'Si eres el dueño, al final puedes eliminar el negocio: queda suspendido y sus datos se conservan.',

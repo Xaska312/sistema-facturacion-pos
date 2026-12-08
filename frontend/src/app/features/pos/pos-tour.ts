@@ -6,8 +6,8 @@ export const POS_TOUR: TourDefinition = {
   steps: [
     {
       target: 'scanner',
-      title: 'Escanea o escribe',
-      text: 'Pasa el lector por el código de barras, o escribe el código y Enter. Para varias unidades: 3*código.',
+      title: 'Escanea o escribe el nombre',
+      text: 'Pasa el lector por el código de barras, o escribe el nombre: la lista muestra lo que coincide. Para varias unidades: 3*código.',
     },
     {
       target: 'products',

@@ -23,11 +23,15 @@ describe('PlatformWhatsAppComponent (decisión 362)', () => {
   let api: jasmine.SpyObj<WhatsAppApi>;
 
   beforeEach(() => {
-    api = jasmine.createSpyObj<WhatsAppApi>('WhatsAppApi', ['state', 'conversations', 'detail', 'reply', 'action']);
+    api = jasmine.createSpyObj<WhatsAppApi>('WhatsAppApi', ['state', 'conversations', 'detail', 'reply', 'action',
+      'alerts', 'saveAlerts', 'testAlerts', 'attach']);
+    api.alerts.and.returnValue(of({ prefs: { events: 'HANDOFF', email: false, whatsapp: false, whatsappPhone: null,
+      quietFrom: null, quietTo: null }, template: 'xaska_aviso_atencion', sends: true }));
     api.state.and.returnValue(of({ receives: true, sends: true, ai: true }));
     api.conversations.and.returnValue(of([conversation]));
     api.detail.and.returnValue(of(detail));
     api.reply.and.returnValue(of(detail));
+    api.attach.and.returnValue(of(detail));
     TestBed.configureTestingModule({
       imports: [PlatformWhatsAppComponent],
       providers: [provideRouter([]), { provide: WhatsAppApi, useValue: api }],
@@ -60,6 +64,57 @@ describe('PlatformWhatsAppComponent (decisión 362)', () => {
     const fixture = TestBed.createComponent(PlatformWhatsAppComponent);
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('WHATSAPP_');
+    fixture.destroy();
+  });
+
+  it('opens the alerts panel and saves what to alert and where (decisión 391)', async () => {
+    api.saveAlerts.and.callFake((prefs) => of({ prefs: { ...prefs, whatsappPhone: '573001234567' },
+      template: 'xaska_aviso_atencion', sends: true }));
+    const fixture = TestBed.createComponent(PlatformWhatsAppComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const avisos = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Avisos'));
+    avisos!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(el.textContent).toContain('Avisos de la línea');
+    const all = el.querySelectorAll<HTMLInputElement>('input[type=radio]')[1];
+    all.click();
+    const whatsapp = Array.from(el.querySelectorAll('label')).find((l) => l.textContent?.includes('WhatsApp a mi celular'))
+      ?.querySelector('input') as HTMLInputElement;
+    whatsapp.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const phone = el.querySelector('input[inputmode=tel]') as HTMLInputElement;
+    phone.value = '300 123 4567';
+    phone.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const save = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Guardar avisos'));
+    save!.click();
+    expect(api.saveAlerts).toHaveBeenCalledWith(jasmine.objectContaining({ events: 'ALL', whatsapp: true,
+      whatsappPhone: '300 123 4567' }));
+    fixture.destroy();
+  });
+
+  it('attaches a PDF and sends it with what was written (decisión 392)', () => {
+    const fixture = TestBed.createComponent(PlatformWhatsAppComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    (el.querySelector('.wa-item') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const input = el.querySelector('input[type=file]') as HTMLInputElement;
+    const pdf = new File(['%PDF-1.4'], 'Cotizacion.pdf', { type: 'application/pdf' });
+    Object.defineProperty(input, 'files', { value: [pdf], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Cotizacion.pdf');
+    (fixture.componentInstance as unknown as { draft: string }).draft = 'Te envío la cotización';
+    fixture.detectChanges();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    expect(api.attach).toHaveBeenCalledWith('c1', pdf, 'Te envío la cotización');
+    expect(api.reply).not.toHaveBeenCalled();
     fixture.destroy();
   });
 });

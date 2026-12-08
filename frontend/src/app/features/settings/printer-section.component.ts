@@ -55,6 +55,15 @@ import { ReceiptWidth, loadReceiptWidth, saveReceiptWidth } from '../../shared/r
         }
       }
 
+      <!-- Decisión 386: el ancho del papel se elige aquí (antes salía en cada venta); sirve también sin XASKA Impresora. -->
+      <label class="flex flex-col gap-1 max-w-xs">
+        <span class="text-sm font-medium">Ancho del papel del tiquete</span>
+        <select class="border rounded-[10px] px-3 min-h-11" [ngModel]="width()" (ngModelChange)="setWidth($event)">
+          <option [ngValue]="80">80 mm (el más común)</option>
+          <option [ngValue]="58">58 mm (impresoras pequeñas)</option>
+        </select>
+      </label>
+
       @if (agent.state() === 'ready') {
         <div class="grid gap-3 sm:grid-cols-2">
           <label class="flex flex-col gap-1">
@@ -65,13 +74,6 @@ import { ReceiptWidth, loadReceiptWidth, saveReceiptWidth } from '../../shared/r
               @for (p of agent.printers(); track p) {
                 <option [value]="p">{{ p }}</option>
               }
-            </select>
-          </label>
-          <label class="flex flex-col gap-1">
-            <span class="text-sm font-medium">Ancho del papel</span>
-            <select class="border rounded-[10px] px-3 min-h-11" [ngModel]="width()" (ngModelChange)="setWidth($event)">
-              <option [ngValue]="80">80 mm</option>
-              <option [ngValue]="58">58 mm</option>
             </select>
           </label>
         </div>

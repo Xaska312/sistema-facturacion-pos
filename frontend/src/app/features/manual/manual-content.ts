@@ -54,16 +54,15 @@ export const MANUAL: readonly ManualChapter[] = [
         title: 'Crear tu negocio',
         summary: 'Cada negocio tiene sus propios productos, ventas, cajas y usuarios, separados de los de otros negocios.',
         steps: [
-          'Confirma tu correo (es necesario para crear un negocio).',
-          'En "Elige el negocio con el que vas a trabajar", toca "Crear un negocio".',
-          'Escribe el nombre comercial (el que ven tus clientes) y la razón social.',
-          'Revisa el identificador que se propone: solo minúsculas, números y "_". No se puede cambiar después.',
+          'Confirma tu correo (es necesario para crear un negocio). Al registrarte entras de una vez a "Crea tu negocio".',
+          'Escribe el nombre del negocio (el que ven tus clientes).',
           'Elige el tipo de negocio: Comercio, Servicios, Restaurante o Droguería.',
-          'Toca "Continuar" y luego "Crear negocio". En unos segundos entras al negocio.',
+          'Toca "Crear negocio". En unos segundos entras, con la prueba gratis.',
         ],
         tips: [
           'El negocio nace con una sucursal principal, una caja, los impuestos de Colombia y los roles por defecto.',
           'Puedes tener varios negocios con la misma cuenta y cambiar entre ellos desde el menú de usuario.',
+          'Si tienes un código de activación o de invitación, quieres pagar ya o escribir la razón social, toca el enlace que está debajo del tipo de negocio.',
         ],
         who: 'Cualquier cuenta con el correo confirmado. Quien crea el negocio queda como Propietario.',
       },
@@ -146,9 +145,10 @@ export const MANUAL: readonly ManualChapter[] = [
         title: 'Agregar productos a la venta',
         summary: 'La pantalla de venta funciona con lector de código de barras, con teclado o tocando los productos (ideal en tablet y celular).',
         steps: [
-          'Pasa el lector por el código de barras, o escribe el código o el SKU y pulsa Enter.',
+          'Pasa el lector por el código de barras, o escribe el código y pulsa Enter.',
+          'Si no tienes el código, escribe el nombre en el mismo campo (por ejemplo "arroz"): la lista muestra solo lo que coincide. Toca el producto, o pulsa Enter si hay uno solo.',
           'Para varias unidades escribe la cantidad, un asterisco y el código: 3*7701234567890.',
-          'Si no tienes el código a mano, pulsa F2 (o "Buscar") y escribe parte del nombre. En el celular toca el campo "Buscar producto por nombre o código" que está arriba.',
+          'En el celular toca el campo grande "Buscar producto por nombre o código" que está arriba.',
           'También puedes elegir una categoría y tocar el producto.',
         ],
         tips: [
@@ -237,7 +237,7 @@ export const MANUAL: readonly ManualChapter[] = [
         summary: 'Al registrar la venta puedes imprimir el tiquete en impresora térmica de 58 u 80 mm o en cualquier impresora.',
         steps: [
           'Al terminar la venta toca "Imprimir tiquete".',
-          'La primera vez elige el ancho del papel (80 mm o 58 mm); el navegador lo recuerda en ese equipo.',
+          'Si tu impresora es de 58 mm, elígelo una vez en Ajustes → Impresora de este equipo → "Ancho del papel del tiquete" (por defecto es 80 mm).',
           'Para reimprimir una venta anterior, búscala en Ventas, ábrela y toca "Reimprimir".',
           'Con "Enviar" le mandas el recibo al cliente: "WhatsApp (texto)" abre WhatsApp con los productos, el total y cómo pagó, y eliges el contacto; "Imagen del tiquete" lo manda como una foto igual al tiquete impreso, con tu logo (en el celular se abre el menú de compartir; en el computador se descarga el PNG para adjuntarlo).',
           'Si se va el internet, sigue vendiendo: arriba sale "Sin conexión". Busca con el lector, con F2 o tocando los productos y las categorías de la copia del catálogo que guarda el equipo, cobra en efectivo, tarjeta o transferencia e imprime: el tiquete sale con un número provisional y "Pendiente de enviar". Cuando vuelve el internet las ventas se envían solas y toman su número oficial. Sin conexión no se fía, no se aplica retención, se vende a Consumidor final y la caja se cierra cuando hayan llegado todas las ventas. El botón "Abrir cajón" (y su tecla) también funciona sin internet: el registro llega a la auditoría cuando vuelve la conexión.',
@@ -456,7 +456,7 @@ export const MANUAL: readonly ManualChapter[] = [
           + 'abiertas (más de una hora cambian de color).',
         steps: [
           'Toca una mesa libre, ajusta cuántas personas son con − y + (empieza en 2) y toca "Abrir cuenta".',
-          'Toca los productos para pedirlos: si tienen adiciones se abren sus opciones y una nota. Quedan "Por agregar".',
+          'Toca los productos para pedirlos, o escribe el nombre en "Buscar en la carta" (por ejemplo "limonada") y toca el que es; si queda uno solo, Enter lo pide. Si tienen adiciones se abren sus opciones y una nota. Quedan "Por agregar".',
           'Revisa cantidades y toca "Agregar a la cuenta" (con Cocina y comandas el botón dice "Enviar a cocina": agrega y '
             + 'sale la comanda de una vez). Puedes volver a pedir más tarde las veces que quieras.',
           'Para quitar algo toca la caneca y escribe el motivo: queda tachado en la cuenta.',
@@ -692,12 +692,13 @@ export const MANUAL: readonly ManualChapter[] = [
         steps: [
           'Ve a Productos y toca "Nuevo producto".',
           'Escribe el nombre y el precio de venta. Si quieres saber cuánto ganas, escribe también el costo como te lo cobra el proveedor (con IVA): la app le quita el IVA y te muestra cuánto ganas por unidad, el porcentaje sobre el costo y el margen.',
-          'Escanea el código de barras del empaque. Si no tiene, toca "Generar código interno".',
-          'Guarda. El código interno (SKU) se crea solo con el nombre si lo dejas vacío.',
+          'Pasa el lector por el código de barras del empaque, en el campo "Código de barras". Si no tiene, déjalo vacío: al vender lo buscas por el nombre.',
+          'Guarda. El impuesto (IVA 19 %), la unidad y el código interno (SKU) quedan listos solos.',
           'Te preguntamos si quieres registrar cuántas unidades tienes: di que sí y escribe la cantidad.',
         ],
         tips: [
-          'En "Más opciones" están las presentaciones (vender por caja de 24, con su código y precio) y los precios de otras listas.',
+          'En "Más opciones" están el impuesto, la unidad, el código interno, el control de existencias, el precio libre, '
+            + 'otros códigos de barras ("Generar código interno"), las presentaciones (caja de 24) y los precios de otras listas.',
           'En Ajustes indica si tus precios ya incluyen el IVA ("Los precios incluyen impuestos").',
           'Desactivar un producto lo oculta del punto de venta sin borrar su historia; puedes volver a activarlo. '
             + '"Eliminar" lo quita para siempre de las listas y libera su SKU y su código de barras; las ventas '
@@ -775,7 +776,7 @@ export const MANUAL: readonly ManualChapter[] = [
         summary: 'Con el módulo Medicamentos, cada producto lleva su ficha: tipo de producto, registro sanitario INVIMA, '
           + 'CUM, principio activo y condición de venta. Es lo que revisa la Secretaría de Salud en la visita.',
         steps: [
-          'Entra a Productos → Nuevo producto (o abre uno que ya tienes).',
+          'Entra a Productos → Nuevo producto (o abre uno que ya tienes). En uno nuevo, el impuesto y los demás datos están en "Más opciones".',
           'En "Ficha del medicamento", busca en el catálogo del INVIMA por nombre, principio activo o CUM y toca la '
             + 'presentación que vendes (revisa que sea la misma caja). Se llenan el registro, el CUM, el principio '
             + 'activo, la forma y el ATC; en un producto nuevo también el nombre y el impuesto Excluido.',
@@ -1567,7 +1568,9 @@ export const MANUAL: readonly ManualChapter[] = [
         title: 'Tablero del inicio',
         summary: 'Ventas, utilidad, medios de pago y productos más vendidos del periodo, con alertas de existencias.',
         tips: [
+          'En el botón grande de arriba ves lo de hoy: "Hoy: vendiste $X · ganaste $Y". La ganancia sale cuando tus productos tienen costo.',
           'Cambia el periodo (hoy, 7 días, mes…) y la sucursal arriba.',
+          'Las gráficas aparecen desde la primera venta, y Fiados y Pedidos salen arriba solo si los usas.',
           'Quien no ve reportes (por ejemplo, un cajero) ve en el inicio sus propias ventas del día.',
         ],
       },
@@ -1633,6 +1636,8 @@ export const MANUAL: readonly ManualChapter[] = [
         title: 'Ajustes del negocio',
         summary: 'Datos del negocio y reglas de venta.',
         tips: [
+          'Arriba, "En esta página" tiene un botón por cada parte (Ventas e impuestos, Horario, Tiquete y documentos, Marca…): tócalo para ir directo. '
+            + 'Si cambias algo, el botón Guardar te acompaña al bajar hasta que guardes.',
           'Permitir vender sin existencias: útil si aún no tienes el inventario exacto.',
           'Los precios incluyen impuestos: márcalo si el precio de venta que escribes ya trae el IVA.',
           'Encabezado de los documentos: lo que sale debajo del nombre del negocio en tiquetes, pedidos, cotizaciones e informes de caja. Escribe un dato por renglón y en el orden que quieras (por ejemplo NIT, dirección y celular). Si lo dejas vacío, sale la dirección y el teléfono de la sede.',
@@ -1709,8 +1714,8 @@ export const MANUAL: readonly ManualChapter[] = [
         title: 'El lector no agrega el producto',
         summary: 'Casi siempre es que el código no está registrado en el producto.',
         tips: [
-          'Verifica que el cursor esté en el campo "Código de barras o SKU".',
-          'Busca el producto con F2 y revisa que tenga ese código de barras; si no, agrégalo en Productos.',
+          'Verifica que el cursor esté en el campo "Escanea el código o escribe el nombre del producto".',
+          'Escribe el nombre del producto en ese mismo campo y revisa que tenga ese código de barras; si no, agrégalo en Productos.',
           'Prueba el lector en un bloc de notas: debe escribir el código y pasar de línea (Enter).',
         ],
       },

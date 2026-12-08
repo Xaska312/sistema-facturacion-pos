@@ -25,7 +25,7 @@ test('login → abrir caja → vender → cerrar caja', async ({ page, request }
   await page.getByRole('button', { name: 'Abrir caja' }).click();
 
   // Vender 2 unidades: escanear 2*SKU, tocar la tarjeta (+1) y quitar una con "−" en el carrito
-  const scanner = page.getByPlaceholder(/Escanea o escribe/);
+  const scanner = page.getByPlaceholder(/Escanea el código/);
   await expect(scanner).toBeEnabled();
   await expect(page.getByText(/CAJA-1 · /)).toBeVisible();
   await scanner.fill(`2*${setup.sku}`);
