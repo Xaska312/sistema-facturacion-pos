@@ -432,8 +432,8 @@ prueba que escribe hasta a 5 números tuyos.
 10. **Plantilla de avisos para quien atiende (decisión 391).** Para que la consola le avise a una persona en su
    WhatsApp personal (Plataforma → WhatsApp → Avisos). En WhatsApp Manager → Plantillas de mensajes → Crear plantilla:
    - Categoría: **Utilidad** · Nombre: `xaska_aviso_atencion` · Idioma: **Español** (`es`).
-   - Cuerpo, exactamente: `Aviso de la línea de XASKA: {{1}} {{2}}. Mensaje: "{{3}}". Respóndele desde la consola de
-     WhatsApp de XASKA.`
+   - Cuerpo, exactamente: `Aviso de la línea de XASKA. Quién: {{1}}. Qué pasó: {{2}}. Mensaje: "{{3}}". Respóndele
+     desde la consola de WhatsApp de XASKA.` (Meta rechaza dos variables seguidas, por eso cada una lleva su etiqueta.)
    - Ejemplos: `{{1}}` = Marta (+57 300 123 4567), `{{2}}` = necesita que le responda una persona por WhatsApp,
      `{{3}}` = Quiero cotizar equipos para mi tienda.
    Si la aprueban con otro nombre, cámbialo en `WHATSAPP_ALERT_TEMPLATE`. Mientras no esté aprobada, los avisos por
