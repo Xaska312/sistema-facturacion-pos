@@ -3,6 +3,7 @@ import { Precheck } from '../../core/api/dining.api';
 import { formatCop, formatQuantity } from '../../shared/money';
 import { ReceiptWidth, printableMm } from '../../shared/receipt/receipt-prefs';
 import { PRECHECK_NOTICE, PrecheckBusiness, headerLines, precheckDate, precheckTitle } from './precheck';
+import { deliveryLines } from './dining-labels';
 
 /**
  * Precuenta para la impresora térmica por la ventana del navegador (decisión 380), con la misma letra y ancho del
@@ -19,6 +20,9 @@ import { PRECHECK_NOTICE, PrecheckBusiness, headerLines, precheckDate, precheckT
       }
       <p class="center bold big mt">PRECUENTA</p>
       <p>{{ title() }}</p>
+      @for (line of delivery(); track $index) {
+        <p class="bold">{{ line }}</p>
+      }
       <p>{{ date() }}</p>
       @if (p.openedByName) { <p>Atendió: {{ p.openedByName }}</p> }
       <hr />
@@ -70,5 +74,6 @@ export class PrecheckComponent {
   protected readonly printable = computed(() => printableMm(this.width()));
   protected readonly header = computed(() => headerLines(this.business().header));
   protected readonly title = computed(() => precheckTitle(this.precheck()));
+  protected readonly delivery = computed(() => deliveryLines(this.precheck()));
   protected readonly date = computed(() => precheckDate(this.precheck().printedAt));
 }

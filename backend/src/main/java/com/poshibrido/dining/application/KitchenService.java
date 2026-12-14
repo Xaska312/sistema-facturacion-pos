@@ -372,7 +372,7 @@ public class KitchenService {
         List<Object[]> data = dining.rows("""
                 SELECT k.id, k.number, k.branch_id, k.tab_id, k.tab_label, t.kind, t.guests, t.notes, k.station_id,
                        k.station_name, k.sent_at, k.sent_by, k.status, k.print_count, k.kind, o.number,
-                       k.preparing_at, k.ready_at
+                       k.preparing_at, k.ready_at, t.phone, t.address
                 FROM kitchen_tickets k JOIN tabs t ON t.id = k.tab_id
                 LEFT JOIN kitchen_tickets o ON o.id = k.void_of
                 WHERE k.id IN (:ids)""", Map.of("ids", ids));
@@ -383,7 +383,7 @@ public class KitchenService {
         for (Object[] r : data) {
             UUID id = (UUID) r[0];
             byId.put(id, new TicketView(id, ((Number) r[1]).longValue(), (UUID) r[2], (UUID) r[3], (String) r[4],
-                    (String) r[5], Rows.integer(r[6]), (String) r[7], (UUID) r[8], (String) r[9], Rows.instant(r[10]),
+                    (String) r[5], Rows.integer(r[6]), (String) r[7], (String) r[18], (String) r[19], (UUID) r[8], (String) r[9], Rows.instant(r[10]),
                     (UUID) r[11], names.get((UUID) r[11]), (String) r[12], ((Number) r[13]).intValue(), (String) r[14],
                     r[15] == null ? null : ((Number) r[15]).longValue(), Rows.instant(r[16]), Rows.instant(r[17]),
                     items.getOrDefault(id, List.of())));

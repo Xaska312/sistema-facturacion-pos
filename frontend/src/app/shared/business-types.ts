@@ -84,6 +84,31 @@ export function permissionModule(permission: string): BusinessModule | null {
   return MODULE_BY_PERMISSION_PREFIX[permission.split(':')[0]] ?? null;
 }
 
+/**
+ * Permisos de roles que solo valen si el plan incluye la función (espejo de PlanFeature.permissions del backend,
+ * decisión 288). Sin la función el permiso no está en la sesión de nadie, como pasa con un módulo apagado.
+ */
+const PLAN_AUTHORITY_BY_PERMISSION: Readonly<Record<string, string>> = {
+  'purchases:read': 'plan:purchases',
+  'purchases:receive': 'plan:purchases',
+  'purchases:pay': 'plan:purchases',
+  'purchases:import': 'plan:purchases',
+  'cash:drawer': 'plan:direct-print',
+  'audit:read': 'plan:audit',
+  'inventory:transfer': 'plan:transfers',
+  'purchases:scan': 'plan:ai',
+  'ai:ask': 'plan:ai',
+};
+
+/**
+ * Autoridad que habilita un permiso de rol ("module:tables" o "plan:ai"), o null si es de la base. Si esa autoridad
+ * no está en la sesión, el permiso no cuenta para nadie en este negocio.
+ */
+export function permissionGate(permission: string): string | null {
+  const module = permissionModule(permission);
+  return module !== null ? moduleAuthority(module) : PLAN_AUTHORITY_BY_PERMISSION[permission] ?? null;
+}
+
 /** Módulos en el orden de la lista (para comparar y mostrar). */
 export function sortModules(modules: Iterable<BusinessModule>): BusinessModule[] {
   const set = new Set(modules);

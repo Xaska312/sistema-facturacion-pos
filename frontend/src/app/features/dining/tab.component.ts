@@ -28,7 +28,7 @@ import { ModifierPick, ModifierPickerComponent } from '../pos/modifier-picker.co
 import { ProductGridComponent } from '../pos/product-grid.component';
 import { modifierSummary } from '../pos/sale-math';
 import { VariantPickerComponent } from '../pos/variant-picker.component';
-import { activeItems, itemExtras, itemTotal, kindGlyph, openFor } from './dining-labels';
+import { activeItems, CANCEL_REASONS, itemExtras, itemTotal, kindGlyph, openFor, VOID_REASONS } from './dining-labels';
 import { KitchenApi } from '../../core/api/kitchen.api';
 import { encodeParts } from '../pos/tab-lines';
 import { liveRefresh } from '../../core/realtime/live-refresh';
@@ -380,8 +380,14 @@ interface Picking {
                      successMessage="Producto quitado" (saved)="apply($event)"
                      [description]="voiding()?.sentAt ? 'Ya salió a cocina: avísale a cocina que no lo prepare.' : null">
       <div class="flex flex-col gap-1">
-        <label for="void-reason" class="text-sm font-semibold">Motivo</label>
-        <input appInput id="void-reason" maxlength="200" placeholder="El cliente cambió de opinión" [(ngModel)]="reason" />
+        <span class="text-sm font-semibold" id="void-reasons">Motivo</span>
+        <div class="flex flex-wrap gap-2 mb-1" role="group" aria-labelledby="void-reasons">
+          @for (r of voidReasons; track r) {
+            <button type="button" class="chip" [attr.aria-pressed]="reason === r" (click)="reason = r">{{ r }}</button>
+          }
+        </div>
+        <label for="void-reason" class="text-sm text-muted">Otro motivo</label>
+        <input appInput id="void-reason" maxlength="200" placeholder="Escribe otro motivo" [(ngModel)]="reason" />
         <small class="text-muted">Queda en la cuenta tachado y en la auditoría.</small>
       </div>
     </app-form-dialog>
@@ -453,8 +459,14 @@ interface Picking {
                      successMessage="Cuenta cancelada" (saved)="cancelled()"
                      description="La mesa queda libre. Los productos no se cobran; todo queda en la auditoría.">
       <div class="flex flex-col gap-1">
-        <label for="cancel-reason" class="text-sm font-semibold">Motivo</label>
-        <input appInput id="cancel-reason" maxlength="200" placeholder="Se fueron sin pedir" [(ngModel)]="reason" />
+        <span class="text-sm font-semibold" id="cancel-reasons">Motivo</span>
+        <div class="flex flex-wrap gap-2 mb-1" role="group" aria-labelledby="cancel-reasons">
+          @for (r of cancelReasons; track r) {
+            <button type="button" class="chip" [attr.aria-pressed]="reason === r" (click)="reason = r">{{ r }}</button>
+          }
+        </div>
+        <label for="cancel-reason" class="text-sm text-muted">Otro motivo</label>
+        <input appInput id="cancel-reason" maxlength="200" placeholder="Escribe otro motivo" [(ngModel)]="reason" />
       </div>
     </app-form-dialog>
 
@@ -466,6 +478,19 @@ interface Picking {
     }
   `,
   styles: `
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.75rem;
+      padding: 0 0.875rem;
+      border-radius: 9999px;
+      border: 1px solid var(--surface-border);
+      background: var(--surface);
+      font-size: 0.875rem;
+      font-weight: 600;
+      text-align: left;
+    }
+    .chip[aria-pressed='true'] { background: var(--brand); border-color: var(--brand); color: var(--brand-contrast); }
     .back, .qty {
       display: inline-flex;
       align-items: center;
@@ -598,6 +623,8 @@ export class TabComponent implements OnInit, HasUnsavedChanges {
   protected cancelOpen = false;
   protected typedPrice: number | null = null;
   protected reason = '';
+  protected readonly voidReasons = VOID_REASONS;
+  protected readonly cancelReasons = CANCEL_REASONS;
   protected details = { guests: null as number | null, customerName: '', phone: '', address: '', notes: '' };
 
   private id = '';

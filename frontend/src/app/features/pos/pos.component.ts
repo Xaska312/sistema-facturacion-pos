@@ -108,6 +108,7 @@ import { documentShortLabel } from '../../shared/document-types';
 import { DispensingInfo, PharmacyApi } from '../../core/api/pharmacy.api';
 import { DispensationDraft, dispensationProblem, emptyDispensation, needsDetails, toDispensationInput } from './dispensation';
 import { isoDay } from '../orders/order-text';
+import { deliveryLines } from '../dining/dining-labels';
 
 /** Datos del producto que trae el precio vigente (completan las líneas que vienen de una cuenta de mesa). */
 function productData(price: ProductLookup): Pick<CartLine, 'sku' | 'unitCode' | 'trackInventory' | 'factor'> {
@@ -646,7 +647,7 @@ const STOCK_PAGES = 5;
         <details class="mt-4">
           <summary class="min-h-11 flex items-center cursor-pointer text-sm text-brand">Ver tiquete</summary>
           <div class="flex justify-center bg-surface-alt p-3 max-h-[50vh] overflow-auto">
-            <app-receipt [sale]="sale" [width]="width()" [logo]="brandLogo()" />
+            <app-receipt [sale]="sale" [width]="width()" [logo]="brandLogo()" [delivery]="lastDelivery()" />
           </div>
         </details>
       }
@@ -685,7 +686,8 @@ const STOCK_PAGES = 5;
     </app-dialog>
 
     @if (lastSale(); as sale) {
-      <app-receipt class="receipt-print-root" [sale]="sale" [width]="width()" [logo]="brandLogo()" />
+      <app-receipt class="receipt-print-root" [sale]="sale" [width]="width()" [logo]="brandLogo()"
+                   [delivery]="lastDelivery()" />
     }
   `,
   styles: `
@@ -1005,6 +1007,8 @@ export class PosComponent implements OnInit, OnDestroy, HasUnsavedChanges {
   protected readonly customerResults = signal<Party[]>([]);
   protected readonly saving = signal(false);
   protected readonly lastSale = signal<Sale | null>(null);
+  /** Datos del domicilio de la cuenta que se acaba de cobrar, para el tiquete (pedido de Daniel, 14 dic 2026). */
+  protected readonly lastDelivery = signal<string[]>([]);
   protected readonly width = signal<ReceiptWidth>(loadReceiptWidth());
   protected readonly favorites = signal<string[]>(loadFavorites(this.auth.tenantId()));
   /** Ventas pausadas de este usuario en este equipo. */
@@ -1997,6 +2001,27 @@ export class PosComponent implements OnInit, OnDestroy, HasUnsavedChanges {
     this.idempotencyKey ??= newIdempotencyKey('sale');
     this.loadDispensing();
     this.payOpen = true;
+    this.openDrawerOnCharge();
+  }
+
+  /** Ya se abrió el cajón para este cobro: al registrarlo en efectivo no se vuelve a abrir. */
+  private drawerOpenedForCharge = false;
+  /** Lo mismo de la venta que se acaba de registrar (resetSale limpia el de arriba antes de afterSale). */
+  private drawerOpenedForLastSale = false;
+
+  /**
+   * "Abrir el cajón apenas toque Cobrar o F4" (Ajustes → Impresora de este equipo): el cajero tiene las vueltas a
+   * mano mientras el cliente paga. Queda en la auditoría como "Abrir cajón" porque la venta aún no existe.
+   */
+  private openDrawerOnCharge(): void {
+    if (this.drawerOpenedForCharge || !this.printer.prefs().drawerOnChargeOpen || !this.canOpenDrawer()) {
+      return;
+    }
+    this.drawerOpenedForCharge = true;
+    this.drawerService.open('Al abrir el cobro').catch((e: unknown) => {
+      this.drawerOpenedForCharge = false;
+      this.printerFailed('No se abrió el cajón', e);
+    });
   }
 
   /** Con el módulo Medicamentos, qué líneas del carrito se venden con fórmula (Fase 13-4). Mesas: no aplica. */
@@ -2243,6 +2268,7 @@ export class PosComponent implements OnInit, OnDestroy, HasUnsavedChanges {
       next: (sale) => {
         this.saving.set(false);
         this.payOpen = false;
+        this.lastDelivery.set(charging?.kind === 'DELIVERY' ? [charging.label, ...deliveryLines(charging)] : []);
         this.lastSale.set(sale);
         this.resetSale();
         if (charging) {
@@ -2352,6 +2378,7 @@ export class PosComponent implements OnInit, OnDestroy, HasUnsavedChanges {
       });
       await this.offlineSales.enqueue({ key, input: offlineInput, sale });
       this.payOpen = false;
+      this.lastDelivery.set([]);
       this.lastSale.set(sale);
       this.resetSale();
       this.receiptOpen = true;
@@ -2403,7 +2430,7 @@ export class PosComponent implements OnInit, OnDestroy, HasUnsavedChanges {
    */
   private async afterSale(sale: Sale): Promise<void> {
     const prefs = this.printer.prefs();
-    const cash = prefs.drawerOnCash && sale.payments.some((p) => this.payMethods().find((m) => m.id === p.paymentMethodId)?.affectsCash);
+    const cash = !this.drawerOpenedForLastSale && prefs.drawerOnCash && sale.payments.some((p) => this.payMethods().find((m) => m.id === p.paymentMethodId)?.affectsCash);
     if ((!prefs.autoPrint && !cash) || !this.directPrint()) {
       return;
     }
@@ -2425,6 +2452,7 @@ export class PosComponent implements OnInit, OnDestroy, HasUnsavedChanges {
     try {
       const logo = await printableLogo(this.brandLogo(), this.width());
       await this.printer.print(receiptBytes(sale, { width: this.width(), plain: this.printer.prefs().plain, openDrawer,
+        delivery: this.lastDelivery(),
         date: saleDate(sale), logo }), 'Tiquete ' + sale.documentNumber);
     } catch (e: unknown) {
       this.printerFailed('No se imprimió el tiquete', e);
@@ -2547,6 +2575,8 @@ export class PosComponent implements OnInit, OnDestroy, HasUnsavedChanges {
   }
 
   private resetSale(): void {
+    this.drawerOpenedForLastSale = this.drawerOpenedForCharge;
+    this.drawerOpenedForCharge = false;
     this.lines.set([]);
     this.idempotencyKey = null;
     this.payments = [];

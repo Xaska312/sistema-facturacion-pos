@@ -39,3 +39,40 @@ export function activeItems(items: readonly TabItem[]): TabItem[] {
 export function itemTotal(item: Pick<TabItem, 'quantity' | 'unitPrice'>): number {
   return Math.round(item.quantity * item.unitPrice);
 }
+
+/** Motivos de siempre al quitar un producto de la cuenta: se tocan en vez de escribirlos (pedido de Daniel, 14 dic). */
+export const VOID_REASONS: readonly string[] = [
+  'El cliente cambió de opinión',
+  'Error al tomar el pedido',
+  'Pedido repetido',
+  'Se acabó el producto',
+  'Se demoró mucho',
+  'Salió mal preparado',
+];
+
+/** Motivos de siempre al cancelar una cuenta completa. */
+export const CANCEL_REASONS: readonly string[] = [
+  'Se fueron sin pedir',
+  'El cliente canceló el pedido',
+  'Cuenta abierta por error',
+  'No se pudo entregar el domicilio',
+];
+
+/**
+ * Datos del domicilio que salen impresos en la precuenta, el tiquete y la comanda (pedido de Daniel, 14 dic 2026:
+ * solo salía "Domicilio · Daniel"). La nota de la cuenta solo se agrega en un domicilio ("pagará con 50 mil").
+ */
+export function deliveryLines(d: { kind?: string | null; phone?: string | null; address?: string | null;
+  notes?: string | null }, withNotes = true): string[] {
+  const lines: string[] = [];
+  if (d.address?.trim()) {
+    lines.push('Dirección: ' + d.address.trim());
+  }
+  if (d.phone?.trim()) {
+    lines.push('Teléfono: ' + d.phone.trim());
+  }
+  if (withNotes && d.kind === 'DELIVERY' && d.notes?.trim()) {
+    lines.push('Nota: ' + d.notes.trim());
+  }
+  return lines;
+}

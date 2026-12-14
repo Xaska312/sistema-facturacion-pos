@@ -223,6 +223,8 @@ export interface ReceiptOptions {
   date: string;
   /** Logo del negocio ya pasado a puntos ({@link printableLogo}); sin logo, el nombre arriba como siempre. */
   logo?: MonoImage | null;
+  /** Datos del domicilio (a nombre de quién, dirección, teléfono y nota), si es el cobro de un domicilio. */
+  delivery?: readonly string[];
 }
 
 /** Fecha y hora de la venta como en el tiquete de la pantalla (zona horaria del negocio). */
@@ -252,6 +254,13 @@ export function receiptBytes(s: Sale, o: ReceiptOptions): Uint8Array {
   // Sede y encabezado del dueño (decisión 331) o, sin él, dirección y teléfono de la sede.
   for (const extra of businessLines(s.receipt)) {
     p.lines(wrap(extra, w));
+  }
+  if (o.delivery?.length) {
+    p.line().align('left').bold(true);
+    for (const line of o.delivery) {
+      p.lines(wrap(line, w));
+    }
+    p.bold(false).align('center');
   }
   p.line().bold(true).line(split ? (s.notes ?? 'Cuenta') : 'Tiquete ' + s.documentNumber);
   // Decisión 332: venta hecha sin internet.

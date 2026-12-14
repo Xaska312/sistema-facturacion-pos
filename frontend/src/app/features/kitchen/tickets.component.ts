@@ -269,7 +269,7 @@ export class TicketsComponent implements OnInit {
   protected test(): void {
     void printComandas([{
       id: 'prueba', number: 0, branchId: '', tabId: '', tabLabel: 'Prueba de impresora', kind: 'TABLE', guests: null,
-      notes: null, stationId: '', stationName: 'Cocina', sentAt: new Date().toISOString(), sentById: null, sentByName: null,
+      notes: null, phone: null, address: null, stationId: '', stationName: 'Cocina', sentAt: new Date().toISOString(), sentById: null, sentByName: null,
       status: 'NEW', printCount: 1, type: 'ORDER', voidOfNumber: null, preparingAt: null, readyAt: null, items: [{ id: 'i', name: 'Hamburguesa', quantity: 1, note: 'sin cebolla', voided: false,
         modifiers: [{ groupName: 'Término', name: 'Medio', quantity: 1, highlight: true }] }],
     }], this.width());

@@ -113,8 +113,8 @@ describe('tiquete ESC/POS (decisión 286)', () => {
   it('base64 para el programa y preferencias por defecto', () => {
     expect(toBase64(Uint8Array.from([0x1b, 0x70, 0x00]))).toBe('G3AA');
     localStorage.removeItem('xaska.printer');
-    expect(loadPrinterPrefs()).toEqual({ enabled: false, printer: null, autoPrint: false, drawerOnCash: true, plain: false,
-      drawerKey: 'F8' });
+    expect(loadPrinterPrefs()).toEqual({ enabled: false, printer: null, autoPrint: false, drawerOnCash: true,
+      drawerOnChargeOpen: false, plain: false, drawerKey: 'F8' });
   });
 
   it('tecla del cajón: guarda una tecla permitida o ninguna; lo demás vuelve a F8 (decisión 342)', () => {

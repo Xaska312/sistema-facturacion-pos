@@ -20,6 +20,8 @@ export interface PrinterPrefs {
   autoPrint: boolean;
   /** Abrir el cajón al cobrar con efectivo. */
   drawerOnCash: boolean;
+  /** Abrir el cajón apenas se abre el cobro (botón Cobrar o F4), para tener a mano las vueltas (pedido de Daniel, 14 dic). */
+  drawerOnChargeOpen: boolean;
   /** Imprimir sin tildes (impresoras sin la página 850). */
   plain: boolean;
   /** Tecla que abre el cajón en Vender (decisión 342); '' = ninguna. */
@@ -41,8 +43,8 @@ function drawerKeyOf(v: unknown): DrawerKey {
 export type AgentState = 'unknown' | 'checking' | 'missing' | 'ready';
 
 const KEY = 'xaska.printer';
-const DEFAULTS: PrinterPrefs = { enabled: false, printer: null, autoPrint: false, drawerOnCash: true, plain: false,
-  drawerKey: DEFAULT_DRAWER_KEY };
+const DEFAULTS: PrinterPrefs = { enabled: false, printer: null, autoPrint: false, drawerOnCash: true,
+  drawerOnChargeOpen: false, plain: false, drawerKey: DEFAULT_DRAWER_KEY };
 
 export function loadPrinterPrefs(): PrinterPrefs {
   try {
@@ -56,6 +58,7 @@ export function loadPrinterPrefs(): PrinterPrefs {
       printer: typeof v.printer === 'string' && v.printer ? v.printer : null,
       autoPrint: v.autoPrint === true,
       drawerOnCash: v.drawerOnCash !== false,
+      drawerOnChargeOpen: v.drawerOnChargeOpen === true,
       plain: v.plain === true,
       drawerKey: drawerKeyOf(v.drawerKey),
     };
