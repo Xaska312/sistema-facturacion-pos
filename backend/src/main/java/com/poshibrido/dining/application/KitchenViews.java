@@ -37,7 +37,7 @@ public final class KitchenViews {
      * PREPARING, READY o DELIVERED.
      */
     public record TicketView(UUID id, long number, UUID branchId, UUID tabId, String tabLabel, String kind,
-                             Integer guests, String notes, UUID stationId, String stationName, Instant sentAt,
+                             Integer guests, String notes, String phone, String address, UUID stationId, String stationName, Instant sentAt,
                              UUID sentById, String sentByName, String status, int printCount, String type,
                              Long voidOfNumber, Instant preparingAt, Instant readyAt, List<TicketItem> items) {
     }

@@ -28,6 +28,14 @@ import { businessLines, offlineLines } from './doc-header';
       @for (line of businessLines(); track $index) {
         <p class="center">{{ line }}</p>
       }
+      @if (delivery().length > 0) {
+        <!-- Domicilio: a nombre de quién, dirección, teléfono y nota (pedido de Daniel, 14 dic 2026). -->
+        <div class="mt">
+          @for (line of delivery(); track $index) {
+            <p class="bold">{{ line }}</p>
+          }
+        </div>
+      }
       @if (split(); as sp) {
         <!-- Cobro partido entre cajas (decisión 294): una venta por carta, un solo tiquete. -->
         <p class="center bold mt">{{ s.notes ?? 'Cuenta' }}</p>
@@ -153,6 +161,8 @@ export class ReceiptComponent {
   protected readonly printable = computed(() => printableMm(this.width()));
   /** Logo del negocio (data URL) o null (fase 8c). */
   readonly logo = input<string | null>(null);
+  /** Datos del domicilio, si la venta es el cobro de un domicilio; vacío en lo demás. */
+  readonly delivery = input<readonly string[]>([]);
 
   protected readonly cop = formatCop;
   /** Cobro partido entre cajas (decisión 294): las partes y el total de todo; null si es una sola venta. */

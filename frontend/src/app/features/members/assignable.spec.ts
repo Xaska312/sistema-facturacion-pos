@@ -30,6 +30,14 @@ describe('assignableRoles', () => {
     expect(assignableRoles([waiter], new Set(['sales:create', 'tables:operate', 'module:tables', 'module:kitchen'])).length)
       .toBe(0);
   });
+
+  it('los permisos de una función que el plan no incluye no impiden asignar el rol (negocio sin Aska)', () => {
+    const cashier = role('CASHIER', ['sales:create', 'ai:ask', 'cash:drawer']);
+    // Sin Aska ni XASKA Impresora en el plan: el dueño no tiene ai:ask ni cash:drawer, pero el Cajero se ofrece.
+    expect(assignableRoles([cashier], new Set(['sales:create'])).length).toBe(1);
+    // Con Aska en el plan hace falta tener ai:ask.
+    expect(assignableRoles([cashier], new Set(['sales:create', 'plan:ai'])).length).toBe(0);
+  });
 });
 
 describe('toggleIn', () => {

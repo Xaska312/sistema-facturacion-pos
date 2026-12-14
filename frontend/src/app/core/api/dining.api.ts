@@ -199,6 +199,11 @@ export interface PrecheckLine {
 export interface Precheck {
   tabId: string;
   label: string;
+  /** Datos del domicilio (o de la cuenta para llevar) para imprimirlos. */
+  kind: TabKind;
+  phone: string | null;
+  address: string | null;
+  notes: string | null;
   tableName: string | null;
   zoneName: string | null;
   guests: number | null;

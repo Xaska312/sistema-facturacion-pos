@@ -37,7 +37,12 @@ public class PrecheckService {
     public record Line(String name, BigDecimal quantity, BigDecimal unitPrice, BigDecimal total, String details) {
     }
 
-    public record Precheck(UUID tabId, String label, String tableName, String zoneName, Integer guests,
+    /**
+     * {@code kind}, {@code phone}, {@code address} y {@code notes}: los datos del domicilio (o de la cuenta para llevar)
+     * para que salgan impresos (pedido de Daniel, 14 dic 2026).
+     */
+    public record Precheck(UUID tabId, String label, String kind, String phone, String address, String notes,
+                           String tableName, String zoneName, Integer guests,
                            String openedByName, Instant openedAt, Instant printedAt, List<Line> lines,
                            BigDecimal subtotal, BigDecimal tax, BigDecimal total, BigDecimal chargedTotal,
                            int tipPercent, BigDecimal suggestedTip) {
@@ -70,7 +75,7 @@ public class PrecheckService {
         BigDecimal tip = tipPercent > 0 && base.signum() > 0
                 ? base.multiply(BigDecimal.valueOf(tipPercent)).divide(HUNDRED, 0, RoundingMode.HALF_UP)
                 : BigDecimal.ZERO;
-        return new Precheck(tab.id(), tab.label(), tab.tableName(), tab.zoneName(), tab.guests(), tab.openedByName(),
+        return new Precheck(tab.id(), tab.label(), tab.kind(), tab.phone(), tab.address(), tab.notes(), tab.tableName(), tab.zoneName(), tab.guests(), tab.openedByName(),
                 tab.openedAt(), Instant.now(), lines, base, total.subtract(base), total, tab.chargedTotal(), tipPercent,
                 tip);
     }

@@ -58,6 +58,9 @@ export interface KitchenTicket {
   kind: TabKind;
   guests: number | null;
   notes: string | null;
+  /** Teléfono y dirección del domicilio (o de la cuenta para llevar). */
+  phone: string | null;
+  address: string | null;
   stationId: string;
   stationName: string;
   sentAt: string;

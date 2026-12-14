@@ -29,13 +29,25 @@ describe('pantalla de cocina (Fase 12b-4)', () => {
   it('el aviso de anulación se imprime con su encabezado y "NO PREPARAR"', () => {
     const html = comandaHtml({
       id: 'v', number: 15, branchId: 'b', tabId: 't', tabLabel: 'Mesa 4', kind: 'TABLE', guests: null, notes: null,
-      stationId: 's', stationName: 'Cocina', sentAt: '2026-10-30T17:00:00Z', sentById: 'u', sentByName: 'Caja',
+      phone: null, address: null, stationId: 's', stationName: 'Cocina', sentAt: '2026-10-30T17:00:00Z', sentById: 'u', sentByName: 'Caja',
       status: 'DELIVERED', printCount: 1, type: 'VOID', voidOfNumber: 12, preparingAt: null, readyAt: null,
       items: [{ id: 'i', name: 'Hamburguesa', quantity: 1, note: null, voided: true, modifiers: [] }],
     });
     expect(html).toContain('ANULACIÓN');
     expect(html).toContain('de la comanda #12');
     expect(html).toContain('NO PREPARAR: 1 HAMBURGUESA');
+  });
+
+  it('la comanda de un domicilio trae la dirección y el teléfono (pedido de Daniel, 14 dic 2026)', () => {
+    const html = comandaHtml({
+      id: 'd', number: 7, branchId: 'b', tabId: 't', tabLabel: 'Domicilio · Daniel', kind: 'DELIVERY', guests: null,
+      notes: null, phone: '3001234567', address: 'Cra 5 # 10-20', stationId: 's', stationName: 'Cocina',
+      sentAt: '2026-12-11T21:46:00Z', sentById: 'u', sentByName: 'Duvan', status: 'NEW', printCount: 1, type: 'ORDER',
+      voidOfNumber: null, preparingAt: null, readyAt: null,
+      items: [{ id: 'i', name: 'Burguer mixta', quantity: 1, note: null, voided: false, modifiers: [] }],
+    });
+    expect(html).toContain('Dirección: Cra 5 # 10-20');
+    expect(html).toContain('Teléfono: 3001234567');
   });
 });
 

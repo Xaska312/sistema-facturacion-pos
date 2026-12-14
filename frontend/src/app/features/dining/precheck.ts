@@ -1,6 +1,7 @@
 import { Precheck } from '../../core/api/dining.api';
 import { EscPos, columns, row, wrap } from '../../core/printing/escpos';
 import { formatCop, formatQuantity } from '../../shared/money';
+import { deliveryLines } from './dining-labels';
 
 /**
  * Precuenta impresa (decisión 380): lo que falta por cobrar de la cuenta, para que el cliente lo revise antes de pagar.
@@ -48,6 +49,9 @@ export function precheckBytes(p: Precheck, business: PrecheckBusiness, width: 58
   out.line().bold(true).big(true).line('PRECUENTA').big(false).bold(false);
   out.align('left');
   out.lines(wrap(precheckTitle(p), w));
+  for (const line of deliveryLines(p)) {
+    out.bold(true).lines(wrap(line, w)).bold(false);
+  }
   out.line(precheckDate(p.printedAt));
   if (p.openedByName) {
     out.lines(wrap('Atendió: ' + p.openedByName, w));

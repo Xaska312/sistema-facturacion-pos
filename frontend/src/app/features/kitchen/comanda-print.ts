@@ -1,6 +1,7 @@
 import { KitchenTicket, TicketItem } from '../../core/api/kitchen.api';
 import { formatQuantity } from '../../shared/money';
 import { ReceiptWidth, printableMm } from '../../shared/receipt/receipt-prefs';
+import { deliveryLines } from '../dining/dining-labels';
 
 /**
  * Comanda impresa (Fase 12b-3, decisión 270) para impresora térmica de 58 u 80 mm: letra grande, en blanco y negro,
@@ -55,6 +56,7 @@ export function comandaHtml(ticket: KitchenTicket, width: ReceiptWidth = 80): st
     + `<div style="display:flex;justify-content:space-between;align-items:baseline;font-size:22px;font-weight:800">`
     + `<span>${esc(ticket.stationName.toUpperCase())}</span><span>#${ticket.number}</span></div>`
     + `<div style="font-size:24px;font-weight:800;line-height:1.15;margin-top:2px">${esc(ticket.tabLabel)}${guests}</div>`
+    + deliveryLines(ticket, false).map((l) => `<div style="font-size:17px;font-weight:700;line-height:1.2">${esc(l)}</div>`).join('')
     + `<div style="font-size:14px">${esc(who)}</div>`
     + copy
     + (ticket.type === 'VOID'
