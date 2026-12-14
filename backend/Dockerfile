@@ -12,9 +12,10 @@ COPY .mvn/maven.config ./.mvn/maven.config
 # misma capa. Si no, se bajaban de Maven Central en cada versión y un 429 (límite de descargas) tumbaba la imagen.
 # Maven Central responde 429 cuando muchas máquinas de GitHub descargan a la vez (la prueba de Playwright arma la
 # imagen sin caché): se reintenta hasta 4 veces, esperando 30, 60 y 90 s. Lo ya bajado se conserva entre intentos.
+# -U: sin él, Maven guarda el fallo ("was not found during a previous attempt") y los reintentos ni siquiera preguntan.
 RUN mkdir -p src/main/java && echo 'class Warmup {}' > src/main/java/Warmup.java \
     && ok=; for i in 1 2 3 4; do \
-         if mvn -B -q dependency:go-offline && mvn -B -q compile; then ok=1; break; fi; \
+         if mvn -B -q -U dependency:go-offline && mvn -B -q compile; then ok=1; break; fi; \
          [ "$i" -lt 4 ] && echo "Maven Central no respondió (intento $i); reintentando…" && sleep $((i * 30)); \
        done; [ -n "$ok" ] && rm -rf src target
 COPY src ./src
