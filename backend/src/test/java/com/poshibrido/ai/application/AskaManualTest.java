@@ -26,10 +26,31 @@ class AskaManualTest {
         assertThat(close).extracting(m -> m.get("enlace").toString()).anyMatch(l -> l.endsWith("#cerrar-caja"));
     }
 
+    /** Decisión 397: preguntas reales que antes traían la sección equivocada (o ninguna). */
+    @Test
+    void findsTheRightSectionForHowPeopleAsk() {
+        assertThat(first("¿cómo agrego mi logo?")).isEqualTo("logo-y-tiquete");
+        assertThat(first("dividir la cuenta")).isEqualTo("cobrar-mesa");
+        assertThat(first("como hago un domicilio")).isEqualTo("domicilios");
+        assertThat(first("un cliente me hizo una devolución")).isEqualTo("devolucion-cliente");
+        assertThat(first("¿puedo registrar mi negocio solo con RUT, sin Cámara de Comercio?")).isEqualTo("negocio-informal");
+        assertThat(first("factura electrónica")).isEqualTo("factura-electronica");
+        assertThat(first("inventario")).isEqualTo("existencias");
+        assertThat(first("como creo un producto")).isEqualTo("crear-producto");
+        assertThat(first("registrar una venta")).isEqualTo("registrar-venta");
+    }
+
+    @SuppressWarnings("unchecked")
+    private String first(String query) {
+        String link = ((List<Map<String, Object>>) manual.search(query)).getFirst().get("enlace").toString();
+        return link.substring(link.indexOf('#') + 1);
+    }
+
     @Test
     void readsWordsWithoutAccentsOrFillers() {
         assertThat(AskaManual.words("¿Cómo ANULO una venta?")).containsExactly("anul", "vent");
-        assertThat(AskaManual.words("anulación")).containsExactly("anulaci");
+        assertThat(AskaManual.words("anulación")).containsExactly("anula");
+        assertThat(AskaManual.words("devolución")).contains("devol", "anul");
         assertThat(manual.search("xyzzy").toString()).contains("no tiene nada");
         assertThatThrownBy(() -> manual.search(" ")).hasMessageContaining("Falta");
     }

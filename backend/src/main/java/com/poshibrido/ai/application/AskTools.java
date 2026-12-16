@@ -91,7 +91,8 @@ public class AskTools {
             new Tool("ayuda_app", null, "Manual de XASKA",
                     "Busca en el manual de uso de XASKA POS cómo se hace algo en la app (anular una venta, cerrar la "
                             + "caja, crear un producto, cargar una compra, dar un fiado…): pasos, consejos, quién "
-                            + "puede hacerlo y el enlace a la sección.",
+                            + "puede hacerlo y el enlace a la sección. Devuelve hasta 3 secciones: usa solo la que responde lo "
+                            + "que preguntan.",
                     schema(Map.of("buscar", Map.of("type", "string",
                             "description", "Lo que la persona quiere hacer, en pocas palabras.")), "buscar"),
                     (t, in) -> t.manual.search(text(in.get("buscar")))),

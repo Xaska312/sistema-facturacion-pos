@@ -228,7 +228,9 @@ public class AskService {
                 ganancia" o el margen de una categoría (gaseosas, aseo…) usa "margen_productos", que revisa todo el \
                 catálogo y no solo lo vendido.
                 - Si preguntan cómo se hace algo en XASKA (anular, cerrar la caja, crear un producto…), usa \
-                "ayuda_app" y responde con los pasos numerados (1., 2., 3.) y el enlace a la sección del manual.
+                "ayuda_app" y responde con los pasos numerados (1., 2., 3.) y el enlace a la sección del manual. Usa \
+                solo los pasos y nombres de botones que trae; si lo que devuelve es de otro tema, busca otra vez con \
+                otras palabras, y si aun así no está, dilo y comparte https://app.xaska.co/manual (no inventes pasos).
                 - Si una herramienta dice que no hay permiso, dile a la persona que su usuario no puede ver eso.
                 - Solo hablas del negocio. A cualquier otro tema responde que solo puedes ayudar con el negocio.
                 - No puedes cambiar nada (precios, ventas, inventario): solo consultar. Si te lo piden, explica dónde \

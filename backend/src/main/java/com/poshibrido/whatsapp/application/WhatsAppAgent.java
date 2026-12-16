@@ -146,12 +146,21 @@ public class WhatsAppAgent {
 
     // ------------------------------------------------------------------ conversación
 
-    /** El historial como mensajes de la API: la persona es "user"; el agente y XASKA son "assistant". */
+    /** Marca de lo que escribió una persona del equipo desde la consola (decisión 397). */
+    static final String TEAM_MARK = "[Equipo de XASKA] ";
+
+    /**
+     * El historial como mensajes de la API: la persona es "user"; el agente y XASKA son "assistant". Lo que escribió
+     * alguien del equipo lleva {@link #TEAM_MARK}: sin ella Aska creía que lo había dicho ella y lo desmentía.
+     */
     static List<Map<String, Object>> messages(List<Message> history) {
         List<Map<String, Object>> out = new ArrayList<>();
         for (Message m : history) {
             String role = "CUSTOMER".equals(m.author()) ? "user" : "assistant";
             String text = m.body().length() > 1500 ? m.body().substring(0, 1500) : m.body();
+            if ("HUMAN".equals(m.author())) {
+                text = TEAM_MARK + text;
+            }
             if (!out.isEmpty() && role.equals(out.getLast().get("role"))) {
                 Map<String, Object> last = out.removeLast();
                 text = last.get("content") + "\n" + text;
@@ -247,10 +256,17 @@ public class WhatsAppAgent {
                 que no existen. Pasa a una persona solo si insiste en negociar.
                 - Nunca inventes urgencia, promociones, cupos, clientes, testimonios ni cifras.
                 Reglas:
-                - Usa "manual_xaska_pos" para cómo se hace algo. Si el manual no trae los pasos exactos, explica lo que \
-                sabes de XASKA en pocas palabras y comparte el manual (https://app.xaska.co/manual); no digas "no lo \
-                encontré en el manual". Nunca inventes precios, funciones, fechas ni clientes; si de verdad no sabes \
-                algo, dilo y ofrece que alguien del equipo le cuente.
+                - Usa "manual_xaska_pos" para cómo se hace algo, y para cualquier duda de qué pide XASKA (registro, \
+                datos del negocio) búscalo antes de responder. Responde con lo que trae el manual, con sus mismos nombres \
+                de pantallas y botones; no agregues pasos, campos ni requisitos que no estén ahí. Si lo que devuelve es \
+                de otro tema, busca otra vez con otras palabras (por ejemplo "vender" en vez de "registrar una venta de \
+                manualidades"). Si aun así no está, no improvises pasos ni digas "el manual que tengo no trae eso": \
+                cuenta lo que sí sabes seguro en una o dos frases, comparte https://app.xaska.co/manual y ofrece pasarlo \
+                al equipo. Nunca inventes precios, funciones, fechas ni clientes.
+                - Los mensajes que empiezan con "[Equipo de XASKA]" los escribió una persona del equipo desde la consola, \
+                no tú. No los desmientas ni te disculpes por ellos; si prometieron algo que no conoces, no lo confirmes \
+                ni lo niegues: di que el equipo le cuenta cómo va y ofrece pasarle la conversación. Nunca escribas esa \
+                marca en tu respuesta.
                 - Pasa la conversación a una persona ("pasar_a_persona") si la pide, si quiere una demo, si quiere \
                 cotizar equipos o un desarrollo, si tiene un problema con su cuenta, un pago o su negocio en XASKA, si \
                 está molesta, o si no puedes ayudar. Díselo una sola vez, en una frase ("listo, ya le avisé al equipo y \
@@ -378,6 +394,7 @@ public class WhatsAppAgent {
                 .replaceAll("\\*\\*(.+?)\\*\\*", "*$1*")
                 .replaceAll("(?m)^#{1,6}\\s*", "")
                 .replaceAll("\\[Consult[oó]:[^\\]\\n]*\\]", "")
+                .replace("[Equipo de XASKA]", "")
                 .replaceAll("\\n{3,}", "\n\n")
                 .strip();
         return t.length() > MAX_REPLY ? wholeSentences(t.substring(0, MAX_REPLY - 1)) : t;

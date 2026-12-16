@@ -31,7 +31,8 @@
   "tips": [
    "El negocio nace con una sucursal principal, una caja, los impuestos de Colombia y los roles por defecto.",
    "Puedes tener varios negocios con la misma cuenta y cambiar entre ellos desde el menú de usuario.",
-   "Si tienes un código de activación o de invitación, quieres pagar ya o escribir la razón social, toca el enlace que está debajo del tipo de negocio."
+   "Si tienes un código de activación o de invitación, quieres pagar ya o escribir la razón social, toca el enlace que está debajo del tipo de negocio.",
+   "No necesitas estar registrado en Cámara de Comercio ni tener RUT o NIT para crear tu negocio: la razón social y el NIT son opcionales y los puedes poner después en Ajustes."
   ],
   "who": "Cualquier cuenta con el correo confirmado. Quien crea el negocio queda como Propietario."
  },
@@ -244,6 +245,7 @@
    "\"Abrir cajón\" pide el permiso \"Abrir el cajón monedero sin una venta\" y la caja abierta; cada vez queda en la auditoría.",
    "Si las tildes salen como símbolos raros, prende \"Imprimir sin tildes\".",
    "El logo de Ajustes → Marca sale arriba del tiquete en blanco y negro. Se ve mejor un logo de colores fuertes sobre fondo blanco; los colores claros salen punteados.",
+   "Para tener las vueltas a mano mientras el cliente paga, prende en Ajustes → Impresora de este equipo \"Abrir el cajón apenas toque Cobrar o F4\". Si ya se abrió para ese cobro, no se vuelve a abrir al pagar en efectivo.",
    "Funciona en Windows con Chrome o Edge. El cajón va conectado a la impresora (el cable tipo teléfono)."
   ],
   "who": "Lo configura el dueño o el administrador en cada computador de caja."
@@ -414,18 +416,41 @@
    "Toca una mesa libre, ajusta cuántas personas son con − y + (empieza en 2) y toca \"Abrir cuenta\".",
    "Toca los productos para pedirlos, o escribe el nombre en \"Buscar en la carta\" (por ejemplo \"limonada\") y toca el que es; si queda uno solo, Enter lo pide. Si tienen adiciones se abren sus opciones y una nota. Quedan \"Por agregar\".",
    "Revisa cantidades y toca \"Agregar a la cuenta\" (con Cocina y comandas el botón dice \"Enviar a cocina\": agrega y sale la comanda de una vez). Puedes volver a pedir más tarde las veces que quieras.",
-   "Para quitar algo toca la caneca y escribe el motivo: queda tachado en la cuenta.",
+   "Para quitar algo toca la caneca y elige el motivo (\"El cliente cambió de opinión\", \"Error al tomar el pedido\", \"Se acabó el producto\"…) o escribe otro: queda tachado en la cuenta.",
    "Con \"Mover\" la pasas a otra mesa libre y con \"Unir\" traes los productos de otra cuenta (esa mesa queda libre).",
    "Para llevar y domicilios se abren con los botones de arriba; el domicilio pide la dirección.",
    "Para alguien que no está en una mesa (en la barra, de pie o en una silla suelta viendo el partido) toca \"Cuenta sin mesa\" y escribe algo para reconocerlo: \"Juan, camisa azul\". Pide y cobra igual que una mesa; si después se sienta en una, usa \"Mover\"."
   ],
   "tips": [
    "Todo el equipo de la sucursal ve todas las mesas y quién pidió cada cosa.",
-   "Cancelar una cuenta con productos, o quitar lo que ya salió a cocina, lo hace caja o el administrador, con motivo.",
+   "Cancelar una cuenta con productos (\"Cancelar cuenta\", arriba), o quitar lo que ya salió a cocina, lo hace caja o el administrador, con motivo: hay botones con los de siempre, como \"Se fueron sin pedir\" o \"No se pudo entregar el domicilio\".",
    "La pantalla se actualiza sola cada pocos segundos.",
    "¿Tienes una sede que es restaurante y otra que no (por ejemplo, un supermercado)? Crea las zonas y mesas solo en la sede del restaurante, con su propia caja: Mesas abre directamente ahí. A los meseros asígnales solo esa sede en Usuarios, y con una carta (Mesas → Configurar → Cartas por piso) al pedir ven solo los platos y bebidas del restaurante."
   ],
   "who": "Quien tenga el permiso \"Atender mesas\" (Propietario, Administrador, Cajero, Vendedor y Mesero)."
+ },
+ {
+  "id": "domicilios",
+  "chapter": "Mesas, cocina y comandas",
+  "title": "Domicilios y pedidos para llevar",
+  "summary": "Con Mesas encendido, los domicilios y los pedidos para llevar se atienden como una cuenta más, sin mesa: pides, envías a cocina y cobras igual. El domicilio guarda el teléfono y la dirección, y salen impresos.",
+  "steps": [
+   "Ve a Mesas y toca \"Domicilio\" (o \"Para llevar\") arriba del salón.",
+   "En un domicilio escribe el nombre del cliente, el teléfono y la dirección (la dirección es obligatoria). En para llevar el nombre es opcional.",
+   "Toca \"Abrir cuenta\", pide los productos (o búscalos en \"Buscar en la carta\") y toca \"Agregar a la cuenta\" o \"Enviar a cocina\".",
+   "Para cambiar el teléfono, la dirección o anotar algo (\"paga con 50 mil\", \"sin cebolla\") toca \"Datos\" en la cuenta.",
+   "Si el cliente quiere saber cuánto es, toca \"Imprimir precuenta\": sale con la dirección, el teléfono y la nota.",
+   "Cuando pague, toca \"Cobrar\" (necesitas la caja abierta). El tiquete del cobro lleva el nombre, la dirección, el teléfono y la nota."
+  ],
+  "tips": [
+   "Los domicilios y para llevar abiertos salen abajo en Mesas, en \"Cuentas sin mesa, para llevar y domicilios\".",
+   "La comanda de cocina también lleva la dirección y el teléfono, para que quien despacha sepa a dónde va.",
+   "Si después vuelves a imprimir el tiquete desde Ventas ya no salen la dirección ni el teléfono: la venta no los guarda.",
+   "Si el domicilio no se entregó, toca \"Cancelar cuenta\" y elige \"No se pudo entregar el domicilio\".",
+   "Para pagarle al domiciliario con plata de la caja usa un egreso en Caja (Ingresos, egresos y retiros).",
+   "Sin el módulo Mesas, un domicilio se vende como cualquier venta en Vender; usa un cliente con su dirección en Clientes."
+  ],
+  "who": "Quien tenga el permiso \"Atender mesas\"; para cobrar, quien venda con la caja abierta."
  },
  {
   "id": "comandas",
@@ -1485,6 +1510,67 @@
    "Si soporte suspende tu negocio (por ejemplo, por un pago pendiente), te llega un correo con el motivo y en \"Elegir negocio\" lo verás como suspendido."
   ],
   "who": "Solo el propietario."
+ },
+ {
+  "id": "negocio-informal",
+  "chapter": "Preguntas frecuentes",
+  "title": "¿Necesito Cámara de Comercio o RUT para usar XASKA?",
+  "summary": "No. XASKA sirve para cualquier negocio, formal o no: una persona con RUT, un emprendimiento sin registrar o una empresa constituida. Para crear el negocio solo se pide el nombre y el tipo de negocio.",
+  "steps": [],
+  "tips": [
+   "La razón social y el NIT son opcionales. Si los tienes, ponlos en Ajustes → Tiquete y documentos para que salgan en el tiquete.",
+   "Lo que la ley te pida como comerciante (RUT, factura electrónica, Cámara de Comercio) es aparte de XASKA: revísalo con tu contador.",
+   "XASKA no emite factura electrónica de la DIAN por ahora: el tiquete es un comprobante de venta."
+  ],
+  "who": null
+ },
+ {
+  "id": "factura-electronica",
+  "chapter": "Preguntas frecuentes",
+  "title": "¿XASKA hace factura electrónica de la DIAN?",
+  "summary": "Por ahora no. XASKA imprime y guarda el tiquete de cada venta, que es un comprobante de venta, pero no emite factura electrónica ni la envía a la DIAN.",
+  "steps": [],
+  "tips": [
+   "Si un cliente te pide factura electrónica, hoy tienes que hacerla en el sistema de facturación que uses para la DIAN.",
+   "Lo que sí lee XASKA son las facturas electrónicas de tus proveedores: subes el XML y la compra se carga sola (Cargar la factura del proveedor).",
+   "En el tiquete puedes poner tu NIT, dirección y teléfono en Ajustes → Tiquete y documentos."
+  ],
+  "who": null
+ },
+ {
+  "id": "devolucion-cliente",
+  "chapter": "Preguntas frecuentes",
+  "title": "Un cliente devuelve un producto",
+  "summary": "XASKA no hace devoluciones de una parte de la venta: se anula la venta completa y, si el cliente se queda con algo, se le vende de nuevo solo eso.",
+  "steps": [
+   "Ve a Ventas, busca la venta (por número o cliente), ábrela y toca \"Anular\". Escribe el motivo, por ejemplo \"Devolvió la camisa\".",
+   "Las existencias vuelven al inventario y el efectivo sale de la caja (si pagó en efectivo).",
+   "Si se queda con parte de lo que compró, véndele otra vez solo eso en Vender.",
+   "Si es un cambio (otra talla, otro producto), anula y registra la venta nueva con lo que se lleva."
+  ],
+  "tips": [
+   "Anular pide el permiso de anular ventas (por defecto Propietario y Administrador).",
+   "Si la mercancía devuelta está dañada, haz después un Ajuste de salida en Inventario para que no quede como disponible.",
+   "Para devolverle mercancía a un proveedor es otra cosa: mira Devolver mercancía al proveedor."
+  ],
+  "who": "Quien tenga el permiso de anular ventas."
+ },
+ {
+  "id": "logo-y-tiquete",
+  "chapter": "Preguntas frecuentes",
+  "title": "Poner mi logo y mis datos en el tiquete",
+  "summary": "El logo, el NIT, la dirección y el mensaje del final del tiquete se cambian en Ajustes.",
+  "steps": [
+   "Ve a Ajustes (en el menú, sección Configuración) y, en \"En esta página\", toca \"Marca\".",
+   "Sube tu logo: sale en el encabezado de la app y arriba del tiquete. Elige también el color de la app y toca Guardar.",
+   "En \"Tiquete y documentos\" escribe el encabezado (un dato por renglón: NIT, dirección, teléfono) y el pie del recibo (por ejemplo \"Gracias por su compra\").",
+   "Toca Guardar y haz una venta de prueba para ver cómo sale."
+  ],
+  "tips": [
+   "En la impresora térmica el logo sale en blanco y negro: se ve mejor uno de colores fuertes sobre fondo blanco.",
+   "El ancho del papel (80 mm o 58 mm) se elige en Ajustes → Impresora de este equipo."
+  ],
+  "who": "Propietario y Administrador."
  },
  {
   "id": "no-llega-correo",
