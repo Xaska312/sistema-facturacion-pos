@@ -245,7 +245,7 @@
    "\"Abrir cajón\" pide el permiso \"Abrir el cajón monedero sin una venta\" y la caja abierta; cada vez queda en la auditoría.",
    "Si las tildes salen como símbolos raros, prende \"Imprimir sin tildes\".",
    "El logo de Ajustes → Marca sale arriba del tiquete en blanco y negro. Se ve mejor un logo de colores fuertes sobre fondo blanco; los colores claros salen punteados.",
-   "Para tener las vueltas a mano mientras el cliente paga, prende en Ajustes → Impresora de este equipo \"Abrir el cajón apenas toque Cobrar o F4\". Si ya se abrió para ese cobro, no se vuelve a abrir al pagar en efectivo.",
+   "El cajón se abre apenas tocas Cobrar o F4, para tener las vueltas a mano mientras el cliente paga. Si ya se abrió para ese cobro, no se vuelve a abrir al pagar en efectivo. Si no lo quieres así, apaga \"Abrir el cajón apenas toque Cobrar o F4\" en Ajustes → Impresora de este equipo.",
    "Funciona en Windows con Chrome o Edge. El cajón va conectado a la impresora (el cable tipo teléfono)."
   ],
   "who": "Lo configura el dueño o el administrador en cada computador de caja."
@@ -283,6 +283,7 @@
    "Si no tienes el producto en el catálogo, crea uno genérico (por ejemplo \"Mesón en granito\" en M2 o \"Torta por encargo\" en unidades) con precio libre.",
    "El pedido no mueve inventario ni ingresos: eso pasa al entregarlo. El anticipo sí entra a la caja el día que lo recibes y en el cierre sale como \"Anticipos de pedidos\".",
    "En Reportes → Resumen, \"Pedidos del periodo\" muestra los pedidos que tomaste y los anticipos que recibiste en esas fechas, aunque la venta quede para el día de la entrega. Así el mes no se ve vacío si entregas el siguiente.",
+   "Si prefieres que los pedidos cuenten como venta en el mes en que te los pagan, en Reportes → Resumen elige \"Los pedidos cuentan en el mes en que se pagan\": cada anticipo suma el día que te entró y lo que faltaba, el día de la entrega. Ese equipo lo recuerda.",
    "Si te pagan todo por adelantado, no lo registres dos veces: crea solo el pedido con un anticipo por el total. Al entregar, la venta queda pagada.",
    "Mientras esté abierto puedes editar lo pendiente; lo ya entregado no cambia.",
    "En el inicio y en Pedidos ves los atrasados y los que se entregan hoy.",
@@ -1413,7 +1414,7 @@
    "Con \"Exportar a Excel (CSV)\" descargas la pestaña en un archivo que abre en Excel.",
    "\"Sin rotación\" muestra los productos con existencia que no se venden hace 30, 60, 90 o 180 días, primero los que tienen más plata quieta: buenos candidatos para una promoción. En el inicio aparece un aviso con lo de 90 días.",
    "Si atiendes después de medianoche, en Ajustes elige a qué hora empieza el día del negocio (por ejemplo 6:00 a. m.): lo vendido en la madrugada cuenta en el día anterior en Reportes, en Inicio y en lo que te dice Aska.",
-   "En Resumen, las ventas cuentan el día en que se registran. Los pedidos por encargo se vuelven venta al entregarlos; los tomados en el periodo y sus anticipos salen aparte, en \"Pedidos del periodo\"."
+   "En Resumen, las ventas cuentan el día en que se registran. Los pedidos por encargo se vuelven venta al entregarlos; los tomados en el periodo y sus anticipos salen aparte, en \"Pedidos del periodo\". Arriba puedes elegir que los pedidos cuenten en el mes en que se pagan."
   ],
   "who": "Propietario, Administrador y Contador."
  },

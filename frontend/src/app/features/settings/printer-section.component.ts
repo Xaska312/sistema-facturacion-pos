@@ -92,8 +92,8 @@ import { ReceiptWidth, loadReceiptWidth, saveReceiptWidth } from '../../shared/r
           </label>
           @if (canDrawer()) {
             <label class="flex items-start gap-2">
-              <input type="checkbox" class="size-4 mt-0.5" [ngModel]="agent.prefs().drawerOnChargeOpen"
-                     (ngModelChange)="agent.update({ drawerOnChargeOpen: $event })" />
+              <input type="checkbox" class="size-4 mt-0.5" [ngModel]="agent.prefs().drawerOnCharge"
+                     (ngModelChange)="agent.update({ drawerOnCharge: $event })" />
               <span>Abrir el cajón apenas toque "Cobrar" o F4 <span class="text-muted">(para tener a mano las vueltas
                 antes de registrar el pago; queda en la auditoría como el botón "Abrir cajón")</span></span>
             </label>

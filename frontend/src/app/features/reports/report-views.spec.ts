@@ -1,5 +1,5 @@
 import { SalesReportRow } from '../../core/api/api.models';
-import { csvFor, salesTotals, slowDaysFrom } from './report-views';
+import { csvFor, loadOrdersBasis, salesTotals, saveOrdersBasis, slowDaysFrom, summaryTotal } from './report-views';
 
 function row(total: number, subtotal: number, profit: number, salesCount: number): SalesReportRow {
   return { key: String(total), label: '', salesCount, subtotal, taxTotal: total - subtotal, total, averageTicket: 0,
@@ -25,5 +25,24 @@ describe('report-views', () => {
     expect(salesTotals([row(1190, 1000, 300, 2), row(595, 500, 100, 1)]))
       .toEqual({ total: 1785, salesCount: 3, profit: 400, cost: 1100, marginPercent: 26.67 });
     expect(salesTotals([]).marginPercent).toBe(0);
+  });
+});
+
+describe('cuándo cuentan los pedidos (decisión 398)', () => {
+  afterEach(() => localStorage.removeItem('xaska.reports.orders-basis'));
+
+  it('por defecto al entregar; se recuerda "cuando se pagan" en el equipo', () => {
+    localStorage.removeItem('xaska.reports.orders-basis');
+    expect(loadOrdersBasis()).toBe('delivered');
+    saveOrdersBasis('paid');
+    expect(loadOrdersBasis()).toBe('paid');
+    localStorage.setItem('xaska.reports.orders-basis', 'otro');
+    expect(loadOrdersBasis()).toBe('delivered');
+  });
+
+  it('el total usa lo pagado solo si se eligió contar por pago', () => {
+    const s = { total: 432000, paidTotal: 582000 };
+    expect(summaryTotal(s, 'delivered')).toBe(432000);
+    expect(summaryTotal(s, 'paid')).toBe(582000);
   });
 });

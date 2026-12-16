@@ -129,6 +129,14 @@ class OrdersIT extends IntegrationTest {
         // Paga el resto por transferencia y se entrega sin cobrar nada más
         String settled = body(pay(s, order, "150000", TRANSFER, key()).andExpect(status().isCreated()));
         assertThat(number(settled, "$.balanceDue")).isEqualByComparingTo("0");
+
+        // Contado por mes de pago (decisión 398): la entrega de 432.000 pagó 300.000 con anticipo, que ya contaban el
+        // día en que entraron; con los 150.000 de hoy, lo pagado del pedido es 132.000 + 450.000 de anticipos.
+        String byPayment = body(api.getWith(s, "/api/v1/reports/sales/summary").andExpect(status().isOk()));
+        assertThat(number(byPayment, "$.total")).isEqualByComparingTo("432000");
+        assertThat(number(byPayment, "$.appliedDepositsTotal")).isEqualByComparingTo("300000");
+        assertThat(number(byPayment, "$.depositsTotal")).isEqualByComparingTo("450000");
+        assertThat(number(byPayment, "$.paidTotal")).isEqualByComparingTo("582000");
         String done = body(deliver(s, order, List.of(installItem), "[]", key()).andExpect(status().isOk()));
         assertThat((String) JsonPath.read(done, "$.order.status")).isEqualTo("DELIVERED");
         UUID installSale = UUID.fromString(JsonPath.read(done, "$.saleId"));

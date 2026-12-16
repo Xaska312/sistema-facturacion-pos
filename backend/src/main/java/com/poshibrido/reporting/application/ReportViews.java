@@ -20,12 +20,17 @@ public final class ReportViews {
      * Resumen de ventas del periodo. Los pedidos no son ventas hasta que se entregan (decisión 375): aparte se cuentan
      * los pedidos tomados en el periodo (sin anulados) y lo que entró por anticipos, neto de devoluciones, para que el
      * mes muestre lo vendido aunque se entregue después. No se suman al total: al entregar se vuelven venta.
+     *
+     * <p>Decisión 398 (pedido de una clienta con marmolería): {@code paidTotal} cuenta los pedidos en el mes en que se
+     * pagan. Es el total vendido sin lo que las entregas pagaron con anticipos ({@code appliedDepositsTotal}) y con los
+     * anticipos recibidos en el periodo ({@code depositsTotal}): cada peso de un pedido cuenta una sola vez, el día que
+     * entró. Lo que falta al entregar cuenta el día de la entrega, como cualquier venta.
      */
     public record Summary(LocalDate from, LocalDate to, long salesCount, BigDecimal grossTotal,
                           BigDecimal discountTotal, BigDecimal subtotal, BigDecimal taxTotal, BigDecimal total,
                           BigDecimal averageTicket, BigDecimal cost, BigDecimal profit, BigDecimal marginPercent,
                           long voidedCount, BigDecimal voidedTotal, long ordersCount, BigDecimal ordersTotal,
-                          BigDecimal depositsTotal) {
+                          BigDecimal depositsTotal, BigDecimal appliedDepositsTotal, BigDecimal paidTotal) {
     }
 
     /** Fila agrupada (por día, sucursal o vendedor) con su utilidad. */
