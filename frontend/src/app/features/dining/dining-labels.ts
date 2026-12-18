@@ -1,4 +1,4 @@
-import { TabItem, TabKind } from '../../core/api/dining.api';
+import { TabItem, TabKind, TabSummary } from '../../core/api/dining.api';
 import { XIconName } from '../../shared/icons/xicons';
 
 /** Textos y cálculos de mesas y cuentas (Fase 12b-2). */
@@ -23,6 +23,21 @@ export function kindGlyph(kind: TabKind): XIconName {
 
 export function kindLabel(kind: TabKind): string {
   return kind === 'TABLE' ? 'Mesa' : kind === 'TAKEAWAY' ? 'Para llevar' : kind === 'NAMED' ? 'Cuenta sin mesa' : 'Domicilio';
+}
+
+/**
+ * Decisión 400: los pedidos para llevar van con las mesas, como una mesa más (pedido de Esteban, 17 dic 2026); las
+ * cuentas sin mesa y los domicilios siguen aparte. Los para llevar, el más viejo primero.
+ */
+export function splitOthers(others: readonly TabSummary[]): { takeaway: TabSummary[]; rest: TabSummary[] } {
+  const takeaway = others.filter((o) => o.kind === 'TAKEAWAY')
+    .sort((a, b) => Date.parse(a.openedAt) - Date.parse(b.openedAt));
+  return { takeaway, rest: others.filter((o) => o.kind !== 'TAKEAWAY') };
+}
+
+/** Lo que dice la baldosa de un para llevar: el nombre del cliente o el número de la cuenta. */
+export function takeawayName(tab: Pick<TabSummary, 'customerName' | 'number'>): string {
+  return tab.customerName?.trim() || `#${tab.number}`;
 }
 
 /** "Grande · Shot extra ×2". */

@@ -200,7 +200,10 @@ interface Picking {
                           Quitado por {{ i.voidedByName }}: {{ i.voidReason }}
                         } @else {
                           {{ i.addedByName }} · {{ time(i.addedAt) }}
-                          @if (i.ticketNumber) {
+                          @if (readyToTake(i)) {
+                            <!-- Decisión 400: la cocina lo marcó listo en su pantalla; ya se puede llevar. -->
+                            · <span class="font-semibold text-success">Listo para llevar ({{ i.stationName }} #{{ i.ticketNumber }})</span>
+                          } @else if (i.ticketNumber) {
                             · <span class="font-semibold text-brand">{{ i.stationName }} #{{ i.ticketNumber }}</span>
                           } @else if (i.sentAt) {
                             · <span class="font-semibold text-brand">En cocina</span>
@@ -587,6 +590,9 @@ export class TabComponent implements OnInit, HasUnsavedChanges {
   protected readonly unsent = computed(() => this.items().filter((i) => !i.sentAt).length);
   protected readonly sending = signal(false);
   protected readonly tab = signal<Tab | null>(null);
+  /** Decisión 400: la cocina marcó el plato listo y su comanda aún no se entrega. */
+  protected readonly readyToTake = (i: TabItem): boolean => !!i.preparedAt && !i.voided
+    && (this.tab()?.tickets ?? []).some((k) => k.number === i.ticketNumber && k.status !== 'DELIVERED');
   protected readonly billSaving = signal(false);
   protected readonly notFound = signal(false);
   protected readonly isOpen = computed(() => this.tab()?.status === 'OPEN');

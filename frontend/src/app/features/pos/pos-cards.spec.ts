@@ -1,6 +1,6 @@
 import { Product, ProductModelRow } from '../../core/api/api.models';
 import {
-  firstName, gridCards, groupSearchResults, initial, looksLikeName, matchesTerm, modelNameOf, pickFromMatches, searchRows,
+  firstName, gridCards, groupSearchResults, initial, looksLikeName, matchesTerm, modelNameOf, pickFromMatches, searchRows, sortedCategories,
 } from './pos-cards';
 
 const product = (id: string, name: string, over: Partial<Product> = {}): Product => ({
@@ -90,5 +90,13 @@ describe('pos-cards (fase 8d)', () => {
       expect(pickFromMatches([], 'xyz')).toEqual({ kind: 'code' });
       expect(pickFromMatches(null, 'agua')).toEqual({ kind: 'code' });
     });
+  });
+});
+
+describe('todas las categorías en orden (decisión 400)', () => {
+  it('las ordena por nombre, sin importar tildes, mayúsculas ni números', () => {
+    const names = sortedCategories([{ name: 'Sopas' }, { name: 'ácidos' }, { name: 'Bebidas' }, { name: 'Combo 10' },
+      { name: 'combo 2' }]).map((c) => c.name);
+    expect(names).toEqual(['ácidos', 'Bebidas', 'combo 2', 'Combo 10', 'Sopas']);
   });
 });

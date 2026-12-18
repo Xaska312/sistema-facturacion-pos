@@ -99,6 +99,66 @@ class KitchenDisplayIT extends IntegrationTest {
         assertThat((Integer) JsonPath.read(audit, "$.totalElements")).isEqualTo(3);
     }
 
+    /** Decisión 400: la cocina marca cada producto listo; con todos, la comanda queda Lista. */
+    @Test
+    void theKitchenChecksEachDishAsItIsReady() throws Exception {
+        PosTestSupport pos = new PosTestSupport(api);
+        Owned owner = api.newTenant("platoaplato");
+        Session off = owner.tenant();
+        api.putWith(off, "/api/v1/business-profile", """
+                {"businessType":"RETAIL","modules":["TABLES","KITCHEN"]}
+                """).andExpect(status().isOk());
+        Session s = TestApi.session(api.refreshRaw(off.refreshToken()).andExpect(status().isOk()).andReturn());
+        UUID branch = api.principalBranchId(s);
+        UUID burger = pos.service(s, "HAMB2", "18000");
+        UUID soup = pos.service(s, "SOPA2", "9000");
+        UUID salon = id(api.postWith(s, "/api/v1/dining/zones", "{\"branchId\":\"%s\",\"name\":\"Salón\"}"
+                .formatted(branch)).andExpect(status().isCreated()), "$.id");
+        UUID mesa = id(api.postWith(s, "/api/v1/dining/tables", "{\"zoneId\":\"%s\",\"name\":\"3\"}"
+                .formatted(salon)).andExpect(status().isCreated()), "$.id");
+        Session waiter = api.joinAs(s, owner.tenantId(), "WAITER").session();
+        Session cook = api.joinAs(s, owner.tenantId(), "COOK").session();
+
+        UUID tab = id(api.postWith(waiter, "/api/v1/tabs", "{\"kind\":\"TABLE\",\"tableId\":\"%s\"}".formatted(mesa))
+                .andExpect(status().isCreated()), "$.id");
+        String sent = body(api.postWith(waiter, "/api/v1/tabs/%s/items".formatted(tab),
+                "{\"send\":true,\"items\":[{\"productId\":\"%s\",\"quantity\":1},{\"productId\":\"%s\",\"quantity\":1}]}"
+                        .formatted(burger, soup)).andExpect(status().isOk()));
+        UUID ticket = UUID.fromString(JsonPath.read(sent, "$.tickets[0].id"));
+        UUID first = UUID.fromString(JsonPath.read(sent, "$.items[0].id"));
+        UUID second = UUID.fromString(JsonPath.read(sent, "$.items[1].id"));
+
+        // El mesero no marca platos; la cocina sí. El primero pasa la comanda a Preparando.
+        check(waiter, ticket, first, true).andExpect(status().isForbidden());
+        check(cook, ticket, first, true).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PREPARING"))
+                .andExpect(jsonPath("$.items[0].prepared").value(true))
+                .andExpect(jsonPath("$.items[1].prepared").value(false));
+        // La cuenta del mesero muestra qué plato está listo.
+        api.getWith(waiter, "/api/v1/tabs/" + tab).andExpect(jsonPath("$.items[0].preparedAt").exists())
+                .andExpect(jsonPath("$.items[1].preparedAt").doesNotExist());
+
+        // Con el último, la comanda queda Lista; desmarcar uno la devuelve a Preparando.
+        check(cook, ticket, second, true).andExpect(jsonPath("$.status").value("READY"));
+        check(cook, ticket, second, false).andExpect(jsonPath("$.status").value("PREPARING"))
+                .andExpect(jsonPath("$.items[1].prepared").value(false));
+
+        // Volver a Nueva borra lo marcado; un producto de otra comanda no se marca aquí.
+        move(cook, ticket, "NEW").andExpect(jsonPath("$.items[0].prepared").value(false));
+        check(cook, ticket, UUID.randomUUID(), true).andExpect(status().isNotFound());
+
+        // Entregada, ya no se marca nada.
+        check(cook, ticket, first, true).andExpect(status().isOk());
+        check(cook, ticket, second, true).andExpect(jsonPath("$.status").value("READY"));
+        move(waiter, ticket, "DELIVERED").andExpect(status().isOk());
+        check(cook, ticket, first, false).andExpect(status().is(422));
+    }
+
+    private ResultActions check(Session session, UUID ticket, UUID item, boolean prepared) throws Exception {
+        return api.postWith(session, "/api/v1/kitchen/tickets/%s/items/%s/prepared".formatted(ticket, item),
+                "{\"prepared\":" + prepared + "}");
+    }
+
     private ResultActions move(Session session, UUID ticket, String to) throws Exception {
         return api.postWith(session, "/api/v1/kitchen/tickets/%s/status".formatted(ticket),
                 "{\"status\":\"" + to + "\"}");

@@ -37,10 +37,10 @@ describe('comanda impresa (Fase 12b-3)', () => {
       phone: null, address: null, stationId: 's1', stationName: 'Cocina', sentAt: '2026-10-30T17:00:00Z', sentById: 'u', sentByName: 'Ana', status: 'NEW',
       printCount: 2, type: 'ORDER', voidOfNumber: null, preparingAt: null, readyAt: null,
       items: [
-        { id: 'i1', name: 'Hamburguesa', quantity: 2, note: 'sin <cebolla>', voided: false, modifiers: [
+        { id: 'i1', name: 'Hamburguesa', quantity: 2, note: 'sin <cebolla>', voided: false, prepared: false, modifiers: [
           { groupName: 'Término', name: 'Medio', quantity: 1, highlight: true },
           { groupName: 'Extras', name: 'Tocineta', quantity: 1, highlight: false }] },
-        { id: 'i2', name: 'Papas', quantity: 1, note: null, voided: true, modifiers: [] },
+        { id: 'i2', name: 'Papas', quantity: 1, note: null, voided: true, prepared: false, modifiers: [] },
       ],
     }, 58);
     expect(html).toContain('COCINA');

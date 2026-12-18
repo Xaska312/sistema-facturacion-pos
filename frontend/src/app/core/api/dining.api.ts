@@ -152,6 +152,8 @@ export interface TabItem {
   voidReason: string | null;
   /** Venta en que se cobró esta línea (cobro por partes, Fase 12b-5). */
   saleId: string | null;
+  /** Cuándo la cocina lo marcó listo en su pantalla (decisión 400). */
+  preparedAt?: string | null;
 }
 
 export interface Tab {

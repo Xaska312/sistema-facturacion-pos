@@ -8,7 +8,7 @@ import { OfflineCatalogService } from '../../core/offline/offline-catalog.servic
 import { OfflineSalesService, isNetworkError } from '../../core/offline/offline-sales.service';
 import { formatCop } from '../../shared/money';
 import { stockLabel } from './pos-labels';
-import { GridCard, firstName, gridCards, initial, matchesTerm } from './pos-cards';
+import { GridCard, firstName, gridCards, initial, matchesTerm, sortedCategories } from './pos-cards';
 
 /** Pestaña de la cuadrícula: favoritos, todos o una categoría (por id). */
 export type GridTab = 'favorites' | 'all' | string;
@@ -29,17 +29,30 @@ const EMPTY_MODELS: PageResponse<ProductModelRow> = { content: [], page: 0, size
   selector: 'app-product-grid',
   imports: [SkeletonComponent],
   template: `
-    <nav class="chips flex gap-2 overflow-x-auto pb-2 shrink-0" aria-label="Categorías de productos">
+    <!-- Decisión 400: en vez de una fila larga que toca deslizar, un botón abre todas las categorías en orden. -->
+    <nav class="flex flex-wrap gap-2 pb-2 shrink-0" aria-label="Categorías de productos">
       <button type="button" class="chip" [attr.aria-pressed]="!searching() && tab() === 'favorites'" (click)="select('favorites')">
         <i class="pi pi-star-fill text-xs" aria-hidden="true"></i>Favoritos
       </button>
       @if (onlyCategories() === null) {
         <button type="button" class="chip" [attr.aria-pressed]="!searching() && tab() === 'all'" (click)="select('all')">Todos</button>
       }
-      @for (c of visibleCategories(); track c.id) {
-        <button type="button" class="chip" [attr.aria-pressed]="!searching() && tab() === c.id" (click)="select(c.id)">{{ c.name }}</button>
+      @if (visibleCategories().length > 0) {
+        <button type="button" class="chip" [attr.aria-pressed]="!searching() && !!currentCategory()"
+                [attr.aria-expanded]="categoriesOpen()" aria-controls="all-categories" (click)="categoriesOpen.set(!categoriesOpen())">
+          <i class="pi pi-th-large text-xs" aria-hidden="true"></i>{{ currentCategory()?.name ?? 'Todas las categorías' }}
+          <i class="pi text-xs" [class.pi-chevron-down]="!categoriesOpen()" [class.pi-chevron-up]="categoriesOpen()" aria-hidden="true"></i>
+        </button>
       }
     </nav>
+    @if (categoriesOpen()) {
+      <div id="all-categories" class="category-panel shrink-0 mb-2" role="group" aria-label="Todas las categorías">
+        @for (c of visibleCategories(); track c.id) {
+          <button type="button" class="chip chip--cell" [attr.aria-pressed]="!searching() && tab() === c.id"
+                  (click)="select(c.id); categoriesOpen.set(false)">{{ c.name }}</button>
+        }
+      </div>
+    }
 
     @if (searching(); as term) {
       <p class="text-sm text-muted pb-2 shrink-0" role="status">Productos con "{{ term }}" · toca el que es o pulsa Enter</p>
@@ -138,9 +151,24 @@ const EMPTY_MODELS: PageResponse<ProductModelRow> = { content: [], page: 0, size
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(min(10rem, calc(50% - 0.375rem)), 1fr));
     }
-    /* Las categorías se deslizan de lado; en Windows la barra gruesa tapaba la fila: queda delgada. */
-    .chips {
-      scrollbar-width: thin;
+    /* Todas las categorías en orden, en cuadrícula (decisión 400); si son muchas, el panel se desplaza hacia abajo. */
+    .category-panel {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+      gap: 0.5rem;
+      max-height: 40vh;
+      overflow-y: auto;
+      padding: 0.5rem;
+      border-radius: 1rem;
+      border: 1px solid var(--surface-border);
+      background: var(--surface-alt);
+    }
+    .chip--cell {
+      justify-content: center;
+      white-space: normal;
+      text-align: center;
+      line-height: 1.2;
+      border-radius: 0.875rem;
     }
     .chip {
       display: inline-flex;
@@ -272,8 +300,12 @@ export class ProductGridComponent implements OnInit {
     (this.offline() ? this.offlineCatalog.gridCategories() : this.serverCategories()));
   protected readonly visibleCategories = computed(() => {
     const only = this.onlyCategories();
-    return only === null ? this.categories() : this.categories().filter((c) => only.includes(c.id));
+    return sortedCategories(only === null ? this.categories() : this.categories().filter((c) => only.includes(c.id)));
   });
+  /** Panel con todas las categorías (decisión 400). */
+  protected readonly categoriesOpen = signal(false);
+  /** La categoría elegida, para nombrarla en el botón. */
+  protected readonly currentCategory = computed(() => this.visibleCategories().find((c) => c.id === this.tab()) ?? null);
   protected readonly tab = signal<GridTab>('all');
   /** Término de la búsqueda cuyos resultados se muestran (null = la pestaña normal). */
   protected readonly searching = signal<string | null>(null);

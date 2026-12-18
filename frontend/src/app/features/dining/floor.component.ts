@@ -16,7 +16,7 @@ import { formatCop } from '../../shared/money';
 import { PageHeaderComponent } from '../../shared/page-header.component';
 import { liveRefresh } from '../../core/realtime/live-refresh';
 import { LiveReplacedComponent } from '../../core/realtime/live-replaced.component';
-import { kindGlyph, openFor } from './dining-labels';
+import { kindGlyph, openFor, splitOthers, takeawayName } from './dining-labels';
 import { TablePlanComponent } from './table-plan.component';
 import { MAP_STATES, MapState, stateLabel } from './table-map';
 
@@ -27,7 +27,8 @@ const REFRESH_MS = 15_000;
 
 /**
  * Mesas (Fase 12b-2, decisión 269): el salón de la sucursal en baldosas por zona. Libre: toca para abrir la cuenta;
- * ocupada: total, tiempo y personas, toca para verla. Abajo, para llevar y domicilios abiertos.
+ * ocupada: total, tiempo y personas, toca para verla. Para llevar va como una zona más, con su baldosa para abrir un
+ * pedido (decisión 400); abajo, las cuentas sin mesa y los domicilios abiertos.
  */
 @Component({
   selector: 'app-floor',
@@ -37,7 +38,6 @@ const REFRESH_MS = 15_000;
     <app-page-header title="Mesas" description="Toca una mesa libre para abrir su cuenta o una ocupada para pedir y cobrar.">
       <!-- Decisión 369: cuenta a nombre de alguien que no está en una mesa (bares, barra, gente de pie). -->
       <app-button label="Cuenta sin mesa" icon="pi pi-user-plus" (clicked)="openOther('NAMED')" />
-      <app-button label="Para llevar" icon="pi pi-shopping-bag" severity="secondary" [outlined]="true" (clicked)="openOther('TAKEAWAY')" />
       <app-button label="Domicilio" icon="pi pi-send" severity="secondary" [outlined]="true" (clicked)="openOther('DELIVERY')" />
       @if (canManage()) {
         <a appButton routerLink="/app/mesas/configurar" label="Configurar" icon="pi pi-cog" severity="secondary"
@@ -59,12 +59,17 @@ const REFRESH_MS = 15_000;
         </label>
       }
 
-      @if (f.zones.length > 1) {
-        <nav class="flex gap-2 overflow-x-auto pb-3" aria-label="Zonas">
+      @if (f.zones.length > 0) {
+        <nav class="flex flex-wrap gap-2 pb-3" aria-label="Zonas">
           <button type="button" class="chip" [attr.aria-pressed]="zone() === null" (click)="zone.set(null)">Todas</button>
-          @for (z of f.zones; track z.id) {
-            <button type="button" class="chip" [attr.aria-pressed]="zone() === z.id" (click)="zone.set(z.id)">{{ z.name }}</button>
+          @if (f.zones.length > 1) {
+            @for (z of f.zones; track z.id) {
+              <button type="button" class="chip" [attr.aria-pressed]="zone() === z.id" (click)="zone.set(z.id)">{{ z.name }}</button>
+            }
           }
+          <!-- Decisión 400: para llevar es una zona más del salón. -->
+          <button type="button" class="chip" [attr.aria-pressed]="zone() === TAKEAWAY" (click)="zone.set(TAKEAWAY)">
+            Para llevar{{ split().takeaway.length ? ' (' + split().takeaway.length + ')' : '' }}</button>
         </nav>
       }
 
@@ -130,11 +135,46 @@ const REFRESH_MS = 15_000;
         </section>
       }
 
-      @if (f.others.length > 0) {
+      <!-- Decisión 400: los pedidos para llevar van con las mesas, como una mesa más; se abren desde su baldosa. -->
+      @if (zone() === null || zone() === TAKEAWAY) {
+        <section class="mb-6" aria-labelledby="takeaway-title">
+          <h2 id="takeaway-title" class="text-base font-bold tracking-tight mb-3">
+            Para llevar <span class="text-sm font-normal text-muted">· {{ split().takeaway.length === 1 ? '1 pedido abierto' : split().takeaway.length + ' pedidos abiertos' }}</span>
+          </h2>
+          <ul class="grid gap-3 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6" aria-label="Pedidos para llevar">
+            <li>
+              <button type="button" class="table-tile" data-state="FREE" (click)="openOther('TAKEAWAY')" aria-label="Nuevo pedido para llevar">
+                <app-xicon name="takeaway" [size]="30" />
+                <span>
+                  <span class="block text-lg font-extrabold tracking-tight">+ Para llevar</span>
+                  <span class="block text-xs text-muted">Nuevo pedido</span>
+                </span>
+              </button>
+            </li>
+            @for (o of split().takeaway; track o.id) {
+              <li>
+                <a [routerLink]="['/app/mesas/cuenta', o.id]" class="table-tile table-tile--busy" [attr.data-state]="o.state"
+                   [attr.aria-label]="'Para llevar ' + takeawayName(o) + ', ' + cop(o.total) + ', ' + since(o.openedAt) + (o.ready ? ', con platos listos' : '')">
+                  <span class="flex items-start justify-between gap-2">
+                    <span class="text-xl font-extrabold tracking-tight truncate">{{ takeawayName(o) }}</span>
+                    <span class="pill">{{ o.state === 'READY' ? (o.ready === 1 ? '1 lista' : o.ready + ' listas') : label(o.state) }}</span>
+                  </span>
+                  <span>
+                    <span class="block text-lg font-extrabold tabular-nums">{{ cop(o.total) }}</span>
+                    <span class="block text-xs">{{ since(o.openedAt) }} · {{ o.items }} prod.</span>
+                  </span>
+                </a>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
+      @if (split().rest.length > 0 && zone() !== TAKEAWAY) {
         <section aria-labelledby="others-title">
-          <h2 id="others-title" class="text-base font-bold tracking-tight mb-3">Cuentas sin mesa, para llevar y domicilios</h2>
+          <h2 id="others-title" class="text-base font-bold tracking-tight mb-3">Cuentas sin mesa y domicilios</h2>
           <ul class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            @for (o of f.others; track o.id) {
+            @for (o of split().rest; track o.id) {
               <li>
                 <a [routerLink]="['/app/mesas/cuenta', o.id]" class="card p-4 flex items-center gap-3 hover:border-brand">
                   <app-xicon [name]="glyph(o.kind)" [size]="30" />
@@ -262,6 +302,10 @@ export class FloorComponent implements OnInit {
   });
   protected readonly cop = formatCop;
   protected readonly glyph = kindGlyph;
+  protected readonly takeawayName = takeawayName;
+  /** Valor del filtro de zonas que muestra solo los para llevar (decisión 400). */
+  protected readonly TAKEAWAY = 'TAKEAWAY';
+  protected readonly split = computed(() => splitOthers(this.floor()?.others ?? []));
   protected readonly states = MAP_STATES;
   protected readonly label = (state: MapState) => stateLabel(state);
   /** Plano o lista (decisión 284); se recuerda en este equipo. */
@@ -297,7 +341,7 @@ export class FloorComponent implements OnInit {
         this.clock.set(this.now);
         this.branchId = f.branchId;
         this.floor.set(f);
-        if (this.zone() && !f.zones.some((z) => z.id === this.zone())) {
+        if (this.zone() && this.zone() !== this.TAKEAWAY && !f.zones.some((z) => z.id === this.zone())) {
           this.zone.set(null);
         }
       },

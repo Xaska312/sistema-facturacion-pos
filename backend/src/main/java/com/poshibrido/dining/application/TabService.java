@@ -128,7 +128,7 @@ public class TabService {
         List<Object[]> itemRows = dining.rows("""
                 SELECT i.id, i.position, i.product_id, i.unit_id, i.name, i.quantity, i.unit_price, i.base_price,
                        i.open_price, i.note, i.added_at, i.added_by, i.sent_at, i.voided_at, i.voided_by, i.void_reason,
-                       k.number, k.station_name, i.sale_id
+                       k.number, k.station_name, i.sale_id, i.prepared_at
                 FROM tab_items i LEFT JOIN kitchen_tickets k ON k.id = i.ticket_id
                 WHERE i.tab_id = :t ORDER BY i.position""", Map.of("t", id));
         Set<UUID> people = new HashSet<>();
@@ -161,7 +161,7 @@ public class TabService {
                     quantity, unitPrice, DiningService.money(i[7]), (Boolean) i[8], (String) i[9],
                     mods.getOrDefault(itemId, List.of()), Rows.instant(i[10]), names.get((UUID) i[11]), Rows.instant(i[12]),
                     i[16] == null ? null : ((Number) i[16]).longValue(), (String) i[17], voided, Rows.instant(i[13]),
-                    i[14] == null ? null : names.get((UUID) i[14]), (String) i[15], lineSale));
+                    i[14] == null ? null : names.get((UUID) i[14]), (String) i[15], lineSale, Rows.instant(i[19])));
         }
         long number = ((Number) r[1]).longValue();
         String kind = (String) r[2];

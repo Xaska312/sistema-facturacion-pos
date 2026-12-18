@@ -1,5 +1,5 @@
-import { TabItem } from '../../core/api/dining.api';
-import { activeItems, itemExtras, itemTotal, kindGlyph, kindLabel, minutesOpen, openFor } from './dining-labels';
+import { TabItem, TabSummary } from '../../core/api/dining.api';
+import { activeItems, itemExtras, itemTotal, kindGlyph, kindLabel, minutesOpen, openFor, splitOthers, takeawayName } from './dining-labels';
 
 const item = (over: Partial<TabItem> = {}): TabItem => ({
   id: 'i', position: 1, productId: 'p', unitId: null, name: 'Hamburguesa', quantity: 2, unitPrice: 18000, basePrice: 18000,
@@ -31,5 +31,28 @@ describe('mesas y cuentas (Fase 12b-2)', () => {
     expect(itemExtras(withExtras)).toBe('Tocineta ×2');
     expect(itemTotal(item())).toBe(36000);
     expect(activeItems([item(), item({ id: 'x', voided: true })]).map((i) => i.id)).toEqual(['i']);
+  });
+});
+
+describe('para llevar con las mesas (decisión 400)', () => {
+  const tab = (over: Partial<TabSummary>): TabSummary => ({
+    id: 'x', number: 1, kind: 'TAKEAWAY', label: 'Para llevar', tableId: null, openedAt: '2026-12-17T20:00:00Z', guests: null,
+    customerName: null, total: 0, items: 0, openedByName: null, ready: 0, state: 'ORDERING', billRequestedAt: null, ...over,
+  });
+
+  it('separa los para llevar (el más viejo primero) de las cuentas sin mesa y los domicilios', () => {
+    const { takeaway, rest } = splitOthers([
+      tab({ id: 'b', openedAt: '2026-12-17T20:10:00Z' }),
+      tab({ id: 'd', kind: 'DELIVERY' }),
+      tab({ id: 'a', openedAt: '2026-12-17T20:01:00Z' }),
+      tab({ id: 'n', kind: 'NAMED' }),
+    ]);
+    expect(takeaway.map((t) => t.id)).toEqual(['a', 'b']);
+    expect(rest.map((t) => t.id)).toEqual(['d', 'n']);
+  });
+
+  it('la baldosa dice el nombre del cliente o el número de la cuenta', () => {
+    expect(takeawayName({ customerName: ' Laura ', number: 12 })).toBe('Laura');
+    expect(takeawayName({ customerName: null, number: 12 })).toBe('#12');
   });
 });

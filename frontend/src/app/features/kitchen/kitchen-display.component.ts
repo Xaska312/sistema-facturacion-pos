@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ToastService } from '../../shared/ui/toast.service';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton.component';
-import { KitchenApi, KitchenStation, KitchenTicket, TicketStatus } from '../../core/api/kitchen.api';
+import { KitchenApi, KitchenStation, KitchenTicket, TicketItem, TicketStatus } from '../../core/api/kitchen.api';
 import { problemMessage } from '../../core/errors/problem';
 import { DiningEventsService } from '../../core/realtime/dining-events.service';
 import { liveRefresh } from '../../core/realtime/live-refresh';
@@ -11,7 +11,7 @@ import { LiveReplacedComponent } from '../../core/realtime/live-replaced.compone
 import { XIconComponent } from '../../shared/icons/xicon.component';
 import { formatQuantity } from '../../shared/money';
 import { alarm, chime, unlockSound } from '../../shared/sound';
-import { minutesSince, ticketStatusLabel, urgency } from './ticket-labels';
+import { minutesSince, preparedProgress, ticketStatusLabel, urgency, withPrepared } from './ticket-labels';
 
 const STATIONS_KEY = 'pos.kitchenDisplay.stations';
 
@@ -37,7 +37,8 @@ function saveStations(ids: readonly string[]): void {
  * Pantalla de cocina (Fase 12b-4, decisión 271): para una tableta o un televisor en la cocina, legible a 2 m. Las
  * comandas pendientes en tarjetas grandes, la más vieja primero, con su tiempo (amarillo desde 10 min, rojo desde 20).
  * Un toque las pasa de Nueva a Preparando y a Lista (avisa a quien la envió); las Listas esperan a que el mesero las
- * entregue. Llegan al instante (con sonido) y lo anulado aparece tachado con alarma.
+ * entregue. Cada producto tiene su casilla para marcarlo listo apenas sale (decisión 400). Llegan al instante (con
+ * sonido) y lo anulado aparece tachado con alarma.
  */
 @Component({
   selector: 'app-kitchen-display',
@@ -106,9 +107,23 @@ function saveStations(ids: readonly string[]): void {
                     <p class="text-sm font-bold uppercase">{{ statusLabel(t.status) }}</p>
                   </div>
                 </div>
+                @if (progress(t); as p) {
+                  @if (p.total > 1) {
+                    <p class="px-4 pt-2 text-base font-bold text-muted">{{ p.done }} de {{ p.total }} listos</p>
+                  }
+                }
                 <ul class="ticket-items" [attr.aria-label]="'Productos de la comanda ' + t.number">
                   @for (i of t.items; track i.id) {
-                    <li [class.voided]="i.voided">
+                    <li [class.voided]="i.voided" [class.done]="i.prepared && !i.voided" class="item">
+                      <!-- Decisión 400: un toque marca el plato listo; la comida no sale toda a la vez. -->
+                      @if (!i.voided) {
+                        <button type="button" class="check" role="checkbox" [attr.aria-checked]="i.prepared"
+                                [attr.aria-label]="(i.prepared ? 'Listo: ' : 'Marcar listo: ') + q(i.quantity) + ' ' + i.name"
+                                (click)="togglePrepared(t, i)">
+                          @if (i.prepared) { <i class="pi pi-check" aria-hidden="true"></i> }
+                        </button>
+                      }
+                      <div class="min-w-0 flex-1">
                       <p class="text-2xl font-extrabold leading-snug">
                         <span class="tabular-nums">{{ q(i.quantity) }}</span> {{ i.name }}
                         @if (i.voided) { <span class="void-badge">ANULADO</span> }
@@ -121,6 +136,7 @@ function saveStations(ids: readonly string[]): void {
                         }
                       }
                       @if (i.note) { <p class="text-xl font-bold italic">“{{ i.note }}”</p> }
+                      </div>
                     </li>
                   }
                 </ul>
@@ -215,6 +231,22 @@ function saveStations(ids: readonly string[]): void {
     .ticket-items > li { padding: 0.5rem 0; border-bottom: 1px solid var(--surface-border); }
     .ticket-items > li:last-child { border-bottom: 0; }
     .voided p { text-decoration: line-through; opacity: 0.6; }
+    .item { display: flex; align-items: flex-start; gap: 0.75rem; }
+    .check {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      width: 3rem;
+      height: 3rem;
+      border-radius: 0.75rem;
+      border: 3px solid var(--field-border);
+      background: var(--surface);
+      font-size: 1.5rem;
+    }
+    .check[aria-checked='true'] { border-color: var(--success); background: var(--success); color: var(--brand-contrast); }
+    .check:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+    .done p { opacity: 0.55; text-decoration: line-through; }
     .void-badge {
       display: inline-block;
       margin-left: 0.5rem;
@@ -267,6 +299,7 @@ export class KitchenDisplayComponent implements OnInit {
   protected readonly replaced = this.events.replaced;
   protected readonly q = formatQuantity;
   protected readonly statusLabel = ticketStatusLabel;
+  protected readonly progress = preparedProgress;
   private readonly now = signal(new Date());
 
   protected readonly counts = computed(() => {
@@ -349,6 +382,20 @@ export class KitchenDisplayComponent implements OnInit {
       error: (e: unknown) => {
         this.tickets.set(previous);
         this.messages.add({ severity: 'error', summary: 'No se cambió la comanda', detail: problemMessage(e) });
+      },
+    });
+  }
+
+  /** Decisión 400: marca o desmarca un plato listo; la comanda cambia de estado sola (con todos, queda Lista). */
+  protected togglePrepared(ticket: KitchenTicket, item: TicketItem): void {
+    const previous = this.tickets();
+    const prepared = !item.prepared;
+    this.tickets.update((list) => (list ?? []).map((t) => (t.id === ticket.id ? withPrepared(t, item.id, prepared) : t)));
+    this.api.setPrepared(ticket.id, item.id, prepared).subscribe({
+      next: (fresh) => this.tickets.update((list) => (list ?? []).map((t) => (t.id === fresh.id ? fresh : t))),
+      error: (e: unknown) => {
+        this.tickets.set(previous);
+        this.messages.add({ severity: 'error', summary: 'No se marcó el plato', detail: problemMessage(e) });
       },
     });
   }

@@ -43,6 +43,8 @@ export interface TicketItem {
   note: string | null;
   modifiers: TicketModifier[];
   voided: boolean;
+  /** La cocina ya lo marcó listo en la pantalla de cocina (decisión 400). */
+  prepared: boolean;
 }
 
 /** Nueva → Preparando → Lista → Entregada (Fase 12b-4). */
@@ -121,6 +123,11 @@ export class KitchenApi {
 
   setStatus(id: string, status: TicketStatus): Observable<KitchenTicket> {
     return this.http.post<KitchenTicket>(`/api/v1/kitchen/tickets/${id}/status`, { status });
+  }
+
+  /** La cocina marca un producto de la comanda como listo, o lo desmarca (decisión 400). */
+  setPrepared(ticketId: string, itemId: string, prepared: boolean): Observable<KitchenTicket> {
+    return this.http.post<KitchenTicket>(`/api/v1/kitchen/tickets/${ticketId}/items/${itemId}/prepared`, { prepared });
   }
 
   ticket(id: string): Observable<KitchenTicket> {
