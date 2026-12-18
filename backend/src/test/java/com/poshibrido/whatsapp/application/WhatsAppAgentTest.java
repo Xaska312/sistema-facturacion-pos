@@ -27,7 +27,7 @@ class WhatsAppAgentTest {
                 m("CUSTOMER", "¿precios?"), m("BOT", "Te cuento"), m("HUMAN", "Soy Daniel"), m("CUSTOMER", "gracias")));
         assertThat(out).extracting(x -> x.get("role")).containsExactly("user", "assistant", "user");
         assertThat(out.getFirst().get("content")).isEqualTo("hola\n¿precios?");
-        assertThat(out.get(1).get("content")).isEqualTo("Te cuento\nSoy Daniel");
+        assertThat(out.get(1).get("content")).isEqualTo("Te cuento\n[Equipo de XASKA] Soy Daniel");
         assertThat(WhatsAppAgent.messages(List.of(m("CUSTOMER", "a"), m("BOT", "b")))).hasSize(1);
     }
 
@@ -35,6 +35,7 @@ class WhatsAppAgentTest {
     void textLooksLikeWhatsApp() {
         assertThat(WhatsAppAgent.whatsappText("## Planes\nEl **Negocio** vale $69.900. [Consultó: Planes]"))
                 .isEqualTo("Planes\nEl *Negocio* vale $69.900.");
+        assertThat(WhatsAppAgent.whatsappText("[Equipo de XASKA] Hola")).isEqualTo("Hola");
         assertThat(WhatsAppAgent.whatsappText("x".repeat(4000))).hasSize(WhatsAppAgent.MAX_REPLY);
     }
 

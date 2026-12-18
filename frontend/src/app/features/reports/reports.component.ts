@@ -32,7 +32,11 @@ import { DataTableComponent } from '../../shared/table/data-table.component';
 import { ColumnDef } from '../../shared/table/table';
 import { dayChart, paymentChart } from '../dashboard/dashboard-data';
 import { PeriodKey, PeriodSelection, periodFromParams, periodLabel, periodToParams, resolvePeriod } from './periods';
-import { DEFAULT_SLOW_DAYS, ReportTab, SLOW_DAYS, csvFor, salesTotals, slowDaysFrom } from './report-views';
+import {
+  DEFAULT_SLOW_DAYS, OrdersBasis, ReportTab, SLOW_DAYS, csvFor, loadOrdersBasis, salesTotals, saveOrdersBasis,
+  slowDaysFrom, summaryTotal,
+} from './report-views';
+import { permissionFlag } from '../../core/auth/permission-flag';
 import { TermComponent } from '../../shared/help/term.component';
 
 const TABS: { id: ReportTab; label: string }[] = [
@@ -120,9 +124,24 @@ function overCostPercent(row: { cost: number; profit: number }): string {
       @switch (tab()) {
         @case ('summary') {
           @if (summary(); as s) {
+            @if (canSeeOrders()) {
+              <fieldset class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm mb-3">
+                <legend class="sr-only">Cuándo cuentan los pedidos</legend>
+                <span class="font-medium">Los pedidos cuentan</span>
+                <label class="flex items-center gap-1.5">
+                  <input type="radio" name="orders-basis" class="size-4" [checked]="ordersBasis() === 'delivered'"
+                         (change)="setOrdersBasis('delivered')" /> el día que se entregan
+                </label>
+                <label class="flex items-center gap-1.5">
+                  <input type="radio" name="orders-basis" class="size-4" [checked]="ordersBasis() === 'paid'"
+                         (change)="setOrdersBasis('paid')" /> en el mes en que se pagan
+                </label>
+              </fieldset>
+            }
             <div class="grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 mb-4">
-              <app-stat-card label="Ventas" [value]="cop(s.total)" icon="pi pi-dollar"
-                             [hint]="s.salesCount.toLocaleString('es-CO') + ' ventas'" />
+              <app-stat-card label="Ventas" [value]="cop(salesTotal(s))" icon="pi pi-dollar"
+                             [hint]="s.salesCount.toLocaleString('es-CO') + ' ventas'
+                               + (paidBasis() ? ' · pedidos por pago' : '')" />
               <app-stat-card label="Ticket promedio" [value]="cop(s.averageTicket)" icon="pi pi-receipt" />
               <app-stat-card label="Utilidad" [value]="cop(s.profit)" icon="pi pi-chart-line"
                              [hint]="'Margen ' + pct(s.marginPercent) + overCost(s)" />
@@ -136,12 +155,29 @@ function overCostPercent(row: { cost: number; profit: number }): string {
                 <div class="flex justify-between"><dt>Descuentos</dt><dd class="tabular-nums">-{{ cop(s.discountTotal) }}</dd></div>
                 <div class="flex justify-between"><dt>Base (sin impuestos)</dt><dd class="tabular-nums">{{ cop(s.subtotal) }}</dd></div>
                 <div class="flex justify-between"><dt>Impuestos</dt><dd class="tabular-nums">{{ cop(s.taxTotal) }}</dd></div>
+                @if (paidBasis()) {
+                  <div class="flex justify-between border-t border-line mt-1 pt-1">
+                    <dt>Ventas registradas</dt><dd class="tabular-nums">{{ cop(s.total) }}</dd>
+                  </div>
+                  <div class="flex justify-between">
+                    <dt>Pagado antes con anticipos</dt><dd class="tabular-nums">-{{ cop(s.appliedDepositsTotal) }}</dd>
+                  </div>
+                  <div class="flex justify-between">
+                    <dt>Anticipos recibidos</dt><dd class="tabular-nums">{{ cop(s.depositsTotal) }}</dd>
+                  </div>
+                }
                 <div class="flex justify-between font-semibold border-t border-line mt-1 pt-1">
-                  <dt>Total vendido</dt><dd class="tabular-nums">{{ cop(s.total) }}</dd>
+                  <dt>Total vendido</dt><dd class="tabular-nums">{{ cop(salesTotal(s)) }}</dd>
                 </div>
                 <div class="flex justify-between mt-2"><dt>Costo de lo vendido</dt><dd class="tabular-nums">{{ cop(s.cost) }}</dd></div>
                 <div class="flex justify-between font-semibold"><dt>Utilidad (base − costo)</dt><dd class="tabular-nums">{{ cop(s.profit) }}</dd></div>
               </dl>
+              @if (paidBasis()) {
+                <p class="text-xs text-muted mt-3">
+                  Cada pedido cuenta en el mes en que te lo pagan: los anticipos, el día que te entraron, y lo que faltaba,
+                  el día de la entrega. La base, los impuestos y la utilidad siguen siendo los de lo entregado.
+                </p>
+              }
               <p class="text-xs text-muted mt-3">"Exportar" descarga las ventas del periodo una por una.</p>
             </section>
             @if (s.ordersCount > 0 || s.depositsTotal !== 0) {
@@ -155,7 +191,12 @@ function overCostPercent(row: { cost: number; profit: number }): string {
                   <div class="flex justify-between"><dt>Anticipos recibidos</dt><dd class="tabular-nums">{{ cop(s.depositsTotal) }}</dd></div>
                 </dl>
                 <p class="text-xs text-muted mt-3">
-                  Un pedido se vuelve venta el día que lo entregas: por eso no se suma al total vendido de arriba.
+                  @if (paidBasis()) {
+                    Los anticipos ya están sumados al total vendido de arriba.
+                  } @else {
+                    Un pedido se vuelve venta el día que lo entregas: por eso no se suma al total vendido de arriba.
+                    Si prefieres verlo en el mes en que te pagan, elige "en el mes en que se pagan" arriba.
+                  }
                   Aquí ves lo que vendiste por encargo en estas fechas y la plata que ya te entró por anticipos.
                   @if (selection().branchId) { Los pedidos son de todo el negocio. }
                 </p>
@@ -352,6 +393,11 @@ export class ReportsComponent {
   protected readonly branches = signal<Branch[]>([]);
   protected readonly sellers = signal<SalesReportRow[]>([]);
   protected readonly summary = signal<ReportSummary | null>(null);
+  /** Decisión 398: los pedidos cuentan al entregarse o en el mes en que se pagan (preferencia del equipo). */
+  protected readonly canSeeOrders = permissionFlag('orders:read');
+  protected readonly ordersBasis = signal<OrdersBasis>(loadOrdersBasis());
+  protected readonly paidBasis = computed(() => this.canSeeOrders() && this.ordersBasis() === 'paid');
+  protected readonly salesTotal = (s: ReportSummary): number => summaryTotal(s, this.paidBasis() ? 'paid' : 'delivered');
   protected readonly days = signal<SalesReportRow[]>([]);
   protected readonly branchRows = signal<SalesReportRow[]>([]);
   protected readonly sellerRows = signal<SalesReportRow[]>([]);
@@ -365,6 +411,11 @@ export class ReportsComponent {
   protected readonly slowDays = signal<number>(DEFAULT_SLOW_DAYS);
   protected readonly slowDayOptions = SLOW_DAYS;
   /** Pestañas de existencias de hoy: sin periodo ni vendedor. */
+  protected setOrdersBasis(basis: OrdersBasis): void {
+    this.ordersBasis.set(basis);
+    saveOrdersBasis(basis);
+  }
+
   protected readonly stockView = computed(() => this.tab() === 'inventory' || this.tab() === 'slow');
 
   protected readonly range = computed(() => resolvePeriod(this.selection()));

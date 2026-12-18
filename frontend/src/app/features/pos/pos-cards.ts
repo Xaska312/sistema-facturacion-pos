@@ -1,4 +1,4 @@
-import { Product, ProductModelRow } from '../../core/api/api.models';
+import { Category, Product, ProductModelRow } from '../../core/api/api.models';
 
 /**
  * Tarjeta de la cuadrícula del POS: un producto, o un modelo con tallas (fase 8d) que al tocarlo pide la talla. Así
@@ -128,4 +128,9 @@ export function groupSearchResults(products: readonly Product[]): SearchRow[] {
     rows.push(row);
   }
   return rows;
+}
+
+/** Categorías en orden alfabético, sin importar tildes ni mayúsculas (decisión 400: "Todas las categorías"). */
+export function sortedCategories<T extends Pick<Category, 'name'>>(categories: readonly T[]): T[] {
+  return [...categories].sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base', numeric: true }));
 }

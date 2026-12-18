@@ -342,10 +342,10 @@ public class KitchenService {
         }
         // Productos de cada comanda: los suyos (ORDER) o los anulados que avisa (VOID).
         List<Object[]> itemRows = dining.rows("""
-                SELECT i.ticket_id, i.id, i.name, i.quantity, i.note, i.voided_at, i.position
+                SELECT i.ticket_id, i.id, i.name, i.quantity, i.note, i.voided_at, i.position, i.prepared_at
                 FROM tab_items i WHERE i.ticket_id IN (:ids)
                 UNION ALL
-                SELECT v.ticket_id, i.id, i.name, i.quantity, i.note, i.voided_at, i.position
+                SELECT v.ticket_id, i.id, i.name, i.quantity, i.note, i.voided_at, i.position, i.prepared_at
                 FROM kitchen_ticket_voids v JOIN tab_items i ON i.id = v.tab_item_id WHERE v.ticket_id IN (:ids)
                 ORDER BY 7""", Map.of("ids", ids));
         Map<UUID, List<TicketModifier>> mods = new LinkedHashMap<>();
@@ -367,7 +367,7 @@ public class KitchenService {
             UUID itemId = (UUID) i[1];
             items.computeIfAbsent((UUID) i[0], k -> new ArrayList<>()).add(new TicketItem(itemId, (String) i[2],
                     ((BigDecimal) i[3]).setScale(4, RoundingMode.HALF_UP).stripTrailingZeros(), (String) i[4],
-                    mods.getOrDefault(itemId, List.of()), i[5] != null));
+                    mods.getOrDefault(itemId, List.of()), i[5] != null, i[7] != null));
         }
         List<Object[]> data = dining.rows("""
                 SELECT k.id, k.number, k.branch_id, k.tab_id, k.tab_label, t.kind, t.guests, t.notes, k.station_id,
@@ -456,6 +456,13 @@ public class KitchenService {
             throw new ForbiddenException("Solo la cocina cambia el estado de la comanda; tú puedes marcarla entregada "
                     + "cuando esté lista.");
         }
+        apply(id, r, from, target);
+        return ticket(id);
+    }
+
+    /** Guarda el nuevo estado de la comanda ya bloqueada ({@code r}: su fila), lo deja en la auditoría y avisa. */
+    private void apply(UUID id, Object[] r, String from, String target) {
+        UUID branchId = (UUID) r[0];
         UUID actor = CurrentActor.requireUserId();
         Instant now = Instant.now();
         String set = switch (target) {
@@ -473,6 +480,11 @@ public class KitchenService {
             update.setParameter("actor", actor);
         }
         update.executeUpdate();
+        if ("NEW".equals(target)) {
+            // De vuelta a Nueva: nada de lo marcado listo cuenta (decisión 400).
+            em.createNativeQuery("UPDATE tab_items SET prepared_at = NULL, prepared_by = NULL WHERE ticket_id = ?1")
+                    .setParameter(1, id).executeUpdate();
+        }
         long number = ((Number) r[3]).longValue();
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("number", number);
@@ -480,7 +492,67 @@ public class KitchenService {
         audit.log("KITCHEN_TICKET_STATUS", "kitchen_ticket", id, Map.of("status", from), withStatus(data, target));
         notifier.ticketStatus(branchId, (UUID) r[6], id, number, (UUID) r[4], (String) r[5], target,
                 "READY".equals(target) ? (UUID) r[7] : actor);
-        return ticket(id);
+    }
+
+    /**
+     * La cocina marca (o desmarca) un producto de la comanda como listo (decisión 400): la comida no sale toda a la
+     * vez. El primero que se marca pasa la comanda de Nueva a Preparando; cuando están todos (sin contar los anulados)
+     * queda Lista y se avisa a quien la envió; desmarcar uno de una Lista la devuelve a Preparando. Solo con
+     * {@code kitchen:view} y mientras la comanda no se haya entregado.
+     */
+    @Transactional
+    public TicketView setItemPrepared(UUID ticketId, UUID itemId, boolean prepared) {
+        List<Object[]> found = dining.rows("""
+                SELECT branch_id, status, kind, number, station_id, tab_label, tab_id, sent_by FROM kitchen_tickets
+                WHERE id = :k FOR UPDATE""", Map.of("k", ticketId));
+        if (found.isEmpty()) {
+            throw new NotFoundException("Comanda no encontrada.");
+        }
+        Object[] r = found.getFirst();
+        dining.requireBranch((UUID) r[0]);
+        if (!CurrentActor.permissions().contains(VIEW_PERMISSION)) {
+            throw new ForbiddenException("Solo la cocina marca los productos listos.");
+        }
+        if (!"ORDER".equals(r[2])) {
+            throw new ConflictException("Un aviso de anulación no tiene productos por preparar.");
+        }
+        String from = (String) r[1];
+        if ("DELIVERED".equals(from)) {
+            throw new BusinessRuleException("Esta comanda ya se entregó.");
+        }
+        List<Object[]> item = dining.rows("""
+                SELECT voided_at, prepared_at FROM tab_items WHERE id = :i AND ticket_id = :k FOR UPDATE""",
+                Map.of("i", itemId, "k", ticketId));
+        if (item.isEmpty()) {
+            throw new NotFoundException("Ese producto no está en esta comanda.");
+        }
+        if (item.getFirst()[0] != null) {
+            throw new BusinessRuleException("Ese producto se anuló: no lo prepares.");
+        }
+        if ((item.getFirst()[1] != null) != prepared) {
+            var update = em.createNativeQuery(prepared
+                    ? "UPDATE tab_items SET prepared_at = ?2, prepared_by = ?3 WHERE id = ?1"
+                    : "UPDATE tab_items SET prepared_at = NULL, prepared_by = NULL WHERE id = ?1").setParameter(1, itemId);
+            if (prepared) {
+                update.setParameter(2, Instant.now()).setParameter(3, CurrentActor.requireUserId());
+            }
+            update.executeUpdate();
+        }
+        long left = count("""
+                SELECT count(*) FROM tab_items WHERE ticket_id = :k AND voided_at IS NULL AND prepared_at IS NULL""",
+                Map.of("k", ticketId));
+        long done = count("""
+                SELECT count(*) FROM tab_items WHERE ticket_id = :k AND voided_at IS NULL AND prepared_at IS NOT NULL""",
+                Map.of("k", ticketId));
+        String target = done == 0 ? ("NEW".equals(from) ? "NEW" : "PREPARING") : left == 0 ? "READY" : "PREPARING";
+        if (!target.equals(from)) {
+            apply(ticketId, r, from, target);
+        } else {
+            // Mismo estado: las otras pantallas y la cuenta del mesero se ponen al día igual.
+            notifier.ticketStatus((UUID) r[0], (UUID) r[6], ticketId, ((Number) r[3]).longValue(), (UUID) r[4],
+                    (String) r[5], from, CurrentActor.requireUserId());
+        }
+        return ticket(ticketId);
     }
 
     /**

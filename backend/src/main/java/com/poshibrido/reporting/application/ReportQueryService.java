@@ -129,6 +129,11 @@ public class ReportQueryService {
                   AND (:anyBranch OR cs.branch_id = :branchId)
                   AND (:anySeller OR op.created_by = :sellerId)
                 """, filter).getSingleResult();
+        // Lo que las entregas del periodo pagaron con anticipos ya recibidos antes (medio Anticipo, decisión 258).
+        Object applied = sales("WITH " + FILTERED + """
+                SELECT coalesce(sum(sp.amount), 0) AS applied FROM sale_payments sp JOIN filtered f ON f.id = sp.sale_id
+                WHERE sp.method_code = 'DEPOSIT'
+                """, filter).getSingleResult();
         long count = Rows.lng(row[0]);
         BigDecimal subtotal = Rows.decimal(row[3]);
         BigDecimal total = Rows.decimal(row[5]);
@@ -137,7 +142,8 @@ public class ReportQueryService {
         return new Summary(filter.period().from(), filter.period().to(), count, Rows.decimal(row[1]),
                 Rows.decimal(row[2]), subtotal, Rows.decimal(row[4]), total, average(total, count), cost, profit,
                 margin(profit, subtotal), Rows.lng(voided[0]), Rows.decimal(voided[1]), Rows.lng(orders[0]),
-                Rows.decimal(orders[1]), Rows.decimal(deposits));
+                Rows.decimal(orders[1]), Rows.decimal(deposits), Rows.decimal(applied),
+                total.subtract(Rows.decimal(applied)).add(Rows.decimal(deposits)));
     }
 
     /** Ventas por día (fecha local del negocio). */

@@ -57,6 +57,9 @@ public class KitchenController {
     public record StatusRequest(@NotNull @Pattern(regexp = "NEW|PREPARING|READY|DELIVERED") String status) {
     }
 
+    public record PreparedRequest(@NotNull Boolean prepared) {
+    }
+
     /** Pantalla de cocina: lo que falta por entregar (Nuevas, Preparando y Listas), la más vieja primero. */
     @GetMapping("/board")
     @PreAuthorize("hasAuthority('kitchen:view')")
@@ -69,6 +72,14 @@ public class KitchenController {
     @PreAuthorize("hasAnyAuthority('kitchen:view', 'kitchen:send')")
     public TicketView status(@PathVariable UUID id, @Valid @RequestBody StatusRequest request) {
         return service.setStatus(id, request.status());
+    }
+
+    /** La cocina marca un producto de la comanda como listo (o lo desmarca), decisión 400. */
+    @PostMapping("/tickets/{id}/items/{itemId}/prepared")
+    @PreAuthorize("hasAuthority('kitchen:view')")
+    public TicketView prepared(@PathVariable UUID id, @PathVariable UUID itemId,
+                               @Valid @RequestBody PreparedRequest request) {
+        return service.setItemPrepared(id, itemId, request.prepared());
     }
 
     @GetMapping("/stations")

@@ -26,8 +26,9 @@ public final class KitchenViews {
     public record TicketModifier(String groupName, String name, int quantity, boolean highlight) {
     }
 
+    /** Producto de la comanda; {@code prepared}: la cocina ya lo marcó listo (decisión 400). */
     public record TicketItem(UUID id, String name, BigDecimal quantity, String note, List<TicketModifier> modifiers,
-                             boolean voided) {
+                             boolean voided, boolean prepared) {
     }
 
     /**

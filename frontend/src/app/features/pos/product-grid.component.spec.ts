@@ -49,6 +49,11 @@ describe('ProductGridComponent', () => {
     fixture.detectChanges();
   };
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  /** Decisión 400: las categorías se ven al tocar "Todas las categorías". */
+  const openCategories = (): void => {
+    (element().querySelector('button[aria-controls="all-categories"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+  };
 
   beforeEach(() => {
     offlineState.set(false);
@@ -75,6 +80,7 @@ describe('ProductGridComponent', () => {
     catalog.productModels.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
     create();
     expect(offlineSales.noteNetworkError).toHaveBeenCalled();
+    openCategories();
     const text = element().textContent ?? '';
     expect(text).toContain('Jugo copia');
     expect(text).toContain('Bebidas copia');
@@ -84,6 +90,7 @@ describe('ProductGridComponent', () => {
   it('sin favoritos abre "Todos" con existencia y solo productos y categorías activos', () => {
     create();
     expect(catalog.products).toHaveBeenCalledWith(jasmine.objectContaining({ page: 0, sort: 'name,asc' }));
+    openCategories();
     const text = element().textContent ?? '';
     expect(text).toContain('Bebidas');
     expect(text).not.toContain('Vieja');
@@ -105,13 +112,21 @@ describe('ProductGridComponent', () => {
     expect(starred.map((p) => p.id)).toEqual(['a']);
   });
 
-  it('filtra por categoría', () => {
+  it('filtra por categoría desde "Todas las categorías", en orden (decisión 400)', () => {
+    catalog.categories.and.returnValue(of([...categories, { id: 'c3', parentId: null, name: 'Almuerzos', active: true }]));
     create();
-    const chip = Array.from(element().querySelectorAll('nav button')).find((b) => b.textContent?.trim() === 'Bebidas');
-    (chip as HTMLButtonElement).click();
+    expect(element().querySelector('#all-categories')).toBeNull();
+    openCategories();
+    const cells = Array.from(element().querySelectorAll('#all-categories button'));
+    expect(cells.map((b) => b.textContent?.trim())).toEqual(['Almuerzos', 'Bebidas']);
+    (cells[1] as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(catalog.products).toHaveBeenCalledWith(jasmine.objectContaining({ categoryId: 'c1' }));
-    expect(chip?.getAttribute('aria-pressed')).toBe('true');
+    // El panel se cierra y el botón dice la categoría elegida.
+    expect(element().querySelector('#all-categories')).toBeNull();
+    const button = element().querySelector('button[aria-controls="all-categories"]');
+    expect(button?.textContent?.trim()).toBe('Bebidas');
+    expect(button?.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('con favoritos abre esa pestaña, en su orden y sin los que ya no existen', () => {

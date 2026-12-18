@@ -26,6 +26,8 @@ import { PosComponent } from './pos.component';
 import { OfflineCatalogService } from '../../core/offline/offline-catalog.service';
 import { OfflineSalesService } from '../../core/offline/offline-sales.service';
 import { OfflineDrawerService } from '../../core/offline/offline-drawer.service';
+import { CashDrawerService } from '../../core/printing/cash-drawer.service';
+import { PrintAgentService } from '../../core/printing/print-agent.service';
 
 const config: PosConfig = {
   pricesIncludeTax: true, maxDiscountPercent: 0, allowNegativeStock: false, currency: 'COP', receiptFooter: null,
@@ -207,6 +209,39 @@ describe('PosComponent: celular, pausar venta y cliente nuevo', () => {
     expect(search).toBeTruthy();
     search?.click();
     expect(component['searchOpen']).toBeTrue();
+  });
+
+  it('tocar el botón Cobrar abre el cajón monedero en el equipo con XASKA Impresora (decisión 399)', () => {
+    const drawer = TestBed.inject(CashDrawerService);
+    const open = spyOn(drawer, 'open').and.returnValue(Promise.resolve());
+    const printer = TestBed.inject(PrintAgentService);
+    const charge = (): void => {
+      component.addLine(lookup('a'), 1);
+      fixture.detectChanges();
+      const button = Array.from(element().querySelectorAll<HTMLButtonElement>('button'))
+        .find((b) => b.textContent?.includes('Cobrar') && !b.closest('.phone-bar'));
+      expect(button).withContext('botón Cobrar').toBeTruthy();
+      button!.click();
+      component['payOpen'] = false;
+      component['resetSale']();
+    };
+
+    // Sin XASKA Impresora en el equipo no hay cajón que abrir.
+    printer.prefs.set({ ...printer.prefs(), enabled: false });
+    charge();
+    expect(open).not.toHaveBeenCalled();
+
+    // Con el programa y la preferencia por defecto, se abre apenas se toca Cobrar.
+    printer.prefs.set({ ...printer.prefs(), enabled: true });
+    expect(printer.prefs().drawerOnCharge).toBeTrue();
+    charge();
+    expect(open).toHaveBeenCalledOnceWith('Al abrir el cobro');
+
+    // Quien lo apaga en Ajustes → Impresora no lo ve abrirse.
+    open.calls.reset();
+    printer.prefs.set({ ...printer.prefs(), drawerOnCharge: false });
+    charge();
+    expect(open).not.toHaveBeenCalled();
   });
 
   it('con productos muestra la barra fija con el total y Cobrar', () => {

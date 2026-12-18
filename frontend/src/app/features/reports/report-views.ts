@@ -69,3 +69,32 @@ export function salesTotals(rows: readonly SalesReportRow[]): {
     marginPercent: subtotal > 0 ? Math.round((profit / subtotal) * 10000) / 100 : 0,
   };
 }
+
+/**
+ * Cuándo cuentan los pedidos en el resumen (decisión 398, pedido de una clienta con marmolería): al entregarlos (como
+ * siempre: la entrega es la venta) o en el mes en que se pagan (anticipos el día que entran; lo que falta, el día de
+ * la entrega). Se recuerda en el equipo.
+ */
+export type OrdersBasis = 'delivered' | 'paid';
+const ORDERS_BASIS_KEY = 'xaska.reports.orders-basis';
+
+export function loadOrdersBasis(): OrdersBasis {
+  try {
+    return globalThis.localStorage?.getItem(ORDERS_BASIS_KEY) === 'paid' ? 'paid' : 'delivered';
+  } catch {
+    return 'delivered';
+  }
+}
+
+export function saveOrdersBasis(basis: OrdersBasis): void {
+  try {
+    globalThis.localStorage?.setItem(ORDERS_BASIS_KEY, basis);
+  } catch {
+    // Sin almacenamiento (modo privado): vale mientras la pestaña siga abierta.
+  }
+}
+
+/** Total de ventas del resumen según cuándo cuentan los pedidos. */
+export function summaryTotal(s: { total: number; paidTotal: number }, basis: OrdersBasis): number {
+  return basis === 'paid' ? s.paidTotal : s.total;
+}

@@ -56,3 +56,44 @@ export function toItemInputs(list: readonly PendingItem[]): TabItemInput[] {
     ...(p.note ? { note: p.note } : {}),
   }));
 }
+
+/**
+ * Para llevar desde una mesa (decisión 400, aclarado por Esteban el 17 dic 2026): alguien en la mesa pide algo para
+ * llevar y va en la misma cuenta. La línea lleva la marca al comienzo de su nota, así sale en la pantalla de cocina,
+ * en la comanda impresa y en la cuenta sin cambiar el servidor.
+ */
+export const TAKEAWAY_MARK = 'PARA LLEVAR';
+/** Largo máximo de la nota de una línea en el servidor. */
+const NOTE_MAX = 140;
+const MARK_PREFIX = `${TAKEAWAY_MARK} · `;
+
+export function isTakeawayNote(note: string | null | undefined): boolean {
+  return !!note && (note === TAKEAWAY_MARK || note.startsWith(MARK_PREFIX));
+}
+
+/** La nota sin la marca (lo que escribió quien pidió). */
+export function noteWithoutTakeaway(note: string | null | undefined): string {
+  if (!note) {
+    return '';
+  }
+  return note === TAKEAWAY_MARK ? '' : note.startsWith(MARK_PREFIX) ? note.slice(MARK_PREFIX.length) : note;
+}
+
+/** Pone o quita la marca de para llevar, sin pasarse del largo de la nota. */
+export function withTakeawayNote(note: string, on: boolean): string {
+  const rest = noteWithoutTakeaway(note).trim();
+  if (!on) {
+    return rest;
+  }
+  return rest ? `${MARK_PREFIX}${rest}`.slice(0, NOTE_MAX) : TAKEAWAY_MARK;
+}
+
+/** Cambia una línea por agregar entre "para llevar" y "para la mesa" (se une con otra igual si ya existe). */
+export function togglePendingTakeaway(list: readonly PendingItem[], key: string): PendingItem[] {
+  const item = list.find((p) => p.key === key);
+  if (!item) {
+    return [...list];
+  }
+  // addPending le pone su nueva llave (la nota cambia la llave).
+  return addPending(list.filter((p) => p.key !== key), { ...item, note: withTakeawayNote(item.note, !isTakeawayNote(item.note)) });
+}

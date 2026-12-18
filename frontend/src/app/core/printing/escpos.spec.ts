@@ -114,7 +114,15 @@ describe('tiquete ESC/POS (decisión 286)', () => {
     expect(toBase64(Uint8Array.from([0x1b, 0x70, 0x00]))).toBe('G3AA');
     localStorage.removeItem('xaska.printer');
     expect(loadPrinterPrefs()).toEqual({ enabled: false, printer: null, autoPrint: false, drawerOnCash: true,
-      drawerOnChargeOpen: false, plain: false, drawerKey: 'F8' });
+      drawerOnCharge: true, plain: false, drawerKey: 'F8' });
+  });
+
+  it('cajón al tocar Cobrar: prendido por defecto, aunque se hubiera guardado apagado con el nombre viejo (decisión 399)', () => {
+    localStorage.setItem('xaska.printer', JSON.stringify({ enabled: true, drawerOnChargeOpen: false }));
+    expect(loadPrinterPrefs().drawerOnCharge).toBeTrue();
+    localStorage.setItem('xaska.printer', JSON.stringify({ enabled: true, drawerOnCharge: false }));
+    expect(loadPrinterPrefs().drawerOnCharge).toBeFalse();
+    localStorage.removeItem('xaska.printer');
   });
 
   it('tecla del cajón: guarda una tecla permitida o ninguna; lo demás vuelve a F8 (decisión 342)', () => {

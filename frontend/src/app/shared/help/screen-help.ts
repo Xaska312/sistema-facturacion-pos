@@ -190,7 +190,7 @@ export const SCREEN_HELP: Readonly<Record<string, HelpTopic>> = {
     tips: [
       'Toca una mesa libre (verde) para abrir su cuenta; una ocupada para pedir, mover, unir o cobrar.',
       'Los colores dicen en qué va cada mesa: gris pidiendo, amarillo en cocina, azul platos listos, morado comiendo y rojo pidió la cuenta.',
-      'En la cuenta, escribe el nombre en "Buscar en la carta" (ej.: limonada); con uno solo, Enter lo pide.',
+      'Si alguien de una mesa pide algo para llevar, toca "Para llevar" en su cuenta: va en la misma cuenta y cocina lo ve marcado.',
       'Lo pedido queda pendiente hasta "Agregar a la cuenta" o "Enviar a cocina"; Cobrar abre Vender y libera la mesa.',
     ],
   },
@@ -238,7 +238,7 @@ export const SCREEN_HELP: Readonly<Record<string, HelpTopic>> = {
     title: 'Pantalla de cocina',
     tips: [
       'Las comandas llegan al instante, la más vieja primero; amarilla desde 10 min y roja desde 20.',
-      'Toca "Preparando" al empezar y "Lista" al terminar: quien la envió recibe un aviso con sonido.',
+      'Marca la casilla de cada plato apenas sale; con todos marcados, la comanda queda Lista y avisa con sonido a quien la envió.',
       'Toca "Activar sonido" una vez al abrir la pantalla; elige arriba qué estaciones ve esta pantalla.',
       'Si anulan un plato, sale tachado con alarma: no lo prepares.',
     ],

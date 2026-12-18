@@ -39,7 +39,10 @@ import { loadReceiptWidth, printReceipt } from '../../shared/receipt/receipt-pre
 import { PrecheckComponent } from './precheck.component';
 import { PrecheckBusiness, precheckBytes } from './precheck';
 import { ticketStatusLabel } from '../kitchen/ticket-labels';
-import { PendingItem, addPending, pendingPrice, pendingTotal, stepPending, toItemInputs } from './pending-items';
+import {
+  PendingItem, addPending, isTakeawayNote, noteWithoutTakeaway, pendingPrice, pendingTotal, stepPending, toItemInputs,
+  togglePendingTakeaway, withTakeawayNote,
+} from './pending-items';
 
 /** Producto esperando su precio libre o sus adiciones antes de entrar al pedido. */
 interface Picking {
@@ -77,6 +80,13 @@ interface Picking {
         </div>
         @if (isOpen()) {
           <div class="flex flex-wrap gap-2">
+            <!-- Decisión 400: alguien de la mesa pide algo para llevar; va en la misma cuenta, marcado para cocina. -->
+            @if (t.kind !== 'TAKEAWAY') {
+              <app-button [label]="takeawayMode() ? 'Para llevar: sí' : 'Para llevar'" icon="pi pi-shopping-bag"
+                          [severity]="takeawayMode() ? undefined : 'secondary'" [outlined]="!takeawayMode()"
+                          [ariaLabel]="takeawayMode() ? 'Pidiendo para llevar. Toca para volver a pedir para la mesa' : 'Pedir para llevar desde esta cuenta'"
+                          (clicked)="toggleTakeawayMode()" />
+            }
             <app-button label="Mover" icon="pi pi-arrows-h" severity="secondary" [outlined]="true" (clicked)="openMove()" />
             <app-button label="Unir" icon="pi pi-link" severity="secondary" [outlined]="true" (clicked)="openMerge()" />
             <app-button label="Datos" icon="pi pi-user-edit" severity="secondary" [outlined]="true" (clicked)="openDetails()" />
@@ -130,6 +140,13 @@ interface Picking {
                 }
               </nav>
             }
+            @if (takeawayMode()) {
+              <p class="takeaway-banner shrink-0 mb-2" role="status">
+                <i class="pi pi-shopping-bag" aria-hidden="true"></i>
+                Lo que toques ahora va <strong>para llevar</strong>, en esta misma cuenta.
+                <button type="button" class="underline font-semibold ml-1" (click)="toggleTakeawayMode()">Volver a la mesa</button>
+              </p>
+            }
             <!-- Decisión 390: buscar el plato o la bebida por el nombre en vez de recorrer las categorías. -->
             <div class="relative shrink-0 mb-2">
               <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" aria-hidden="true"></i>
@@ -153,9 +170,17 @@ interface Picking {
                     <div class="min-w-0 flex-1">
                       <p class="font-semibold leading-tight truncate">{{ p.name }}</p>
                       @if (p.modifiers.length) { <p class="text-xs text-brand">{{ extrasOfPending(p) }}</p> }
-                      @if (p.note) { <p class="text-xs italic text-muted">“{{ p.note }}”</p> }
+                      @if (isTakeaway(p.note)) { <span class="takeaway-tag">Para llevar</span> }
+                      @if (cleanNote(p.note); as n) { <p class="text-xs italic text-muted">“{{ n }}”</p> }
                       <p class="text-xs text-muted">{{ cop(pendingPrice(p)) }} c/u</p>
                     </div>
+                    @if (tab()?.kind !== 'TAKEAWAY') {
+                      <button type="button" class="qty" [attr.aria-pressed]="isTakeaway(p.note)"
+                              [attr.aria-label]="(isTakeaway(p.note) ? 'Quitar para llevar: ' : 'Marcar para llevar: ') + p.name"
+                              [title]="isTakeaway(p.note) ? 'Va para llevar' : 'Marcar para llevar'" (click)="toggleLineTakeaway(p.key)">
+                        <i class="pi pi-shopping-bag" aria-hidden="true"></i>
+                      </button>
+                    }
                     <div class="flex items-center" role="group" [attr.aria-label]="'Cantidad de ' + p.name">
                       <button type="button" class="qty" [attr.aria-label]="'Uno menos de ' + p.name" (click)="step(p.key, -1)">
                         <i class="pi pi-minus" aria-hidden="true"></i>
@@ -194,13 +219,17 @@ interface Picking {
                     <div class="min-w-0 flex-1">
                       <p class="font-semibold leading-tight" [class.line-through]="i.voided">{{ i.name }}</p>
                       @if (i.modifiers.length) { <p class="text-xs text-brand">{{ extras(i) }}</p> }
-                      @if (i.note) { <p class="text-xs italic text-muted">“{{ i.note }}”</p> }
+                      @if (isTakeaway(i.note)) { <span class="takeaway-tag">Para llevar</span> }
+                      @if (cleanNote(i.note); as n) { <p class="text-xs italic text-muted">“{{ n }}”</p> }
                       <p class="text-xs text-muted">
                         @if (i.voided) {
                           Quitado por {{ i.voidedByName }}: {{ i.voidReason }}
                         } @else {
                           {{ i.addedByName }} · {{ time(i.addedAt) }}
-                          @if (i.ticketNumber) {
+                          @if (readyToTake(i)) {
+                            <!-- Decisión 400: la cocina lo marcó listo en su pantalla; ya se puede llevar. -->
+                            · <span class="font-semibold text-success">Listo en cocina ({{ i.stationName }} #{{ i.ticketNumber }})</span>
+                          } @else if (i.ticketNumber) {
                             · <span class="font-semibold text-brand">{{ i.stationName }} #{{ i.ticketNumber }}</span>
                           } @else if (i.sentAt) {
                             · <span class="font-semibold text-brand">En cocina</span>
@@ -555,6 +584,29 @@ interface Picking {
     .status[data-status='NEW'] { background: var(--info-soft); color: var(--info-soft-text); }
     .status[data-status='PREPARING'] { background: var(--warning-soft); color: var(--warning-soft-text); }
     .status[data-status='READY'] { background: var(--success-soft); color: var(--success-soft-text); }
+    .takeaway-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.375rem;
+      padding: 0.5rem 0.75rem;
+      border-radius: 0.75rem;
+      border: 1px solid var(--warning);
+      background: var(--warning-soft);
+      color: var(--warning-soft-text);
+      font-size: 0.875rem;
+    }
+    .takeaway-tag {
+      display: inline-block;
+      margin: 0.125rem 0;
+      padding: 0 0.5rem;
+      border-radius: 9999px;
+      background: var(--warning-soft);
+      color: var(--warning-soft-text);
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .qty[aria-pressed='true'] { background: var(--warning-soft); color: var(--warning-soft-text); border-color: var(--warning); }
     .bill-note { color: var(--table-bill-text); background: var(--table-bill-bg); border-radius: 0.5rem; padding: 0.25rem 0.5rem; }
   `,
 })
@@ -587,11 +639,18 @@ export class TabComponent implements OnInit, HasUnsavedChanges {
   protected readonly unsent = computed(() => this.items().filter((i) => !i.sentAt).length);
   protected readonly sending = signal(false);
   protected readonly tab = signal<Tab | null>(null);
+  /** Decisión 400: la cocina marcó el plato listo y su comanda aún no se entrega. */
+  protected readonly readyToTake = (i: TabItem): boolean => !!i.preparedAt && !i.voided
+    && (this.tab()?.tickets ?? []).some((k) => k.number === i.ticketNumber && k.status !== 'DELIVERED');
   protected readonly billSaving = signal(false);
   protected readonly notFound = signal(false);
   protected readonly isOpen = computed(() => this.tab()?.status === 'OPEN');
   protected readonly items = computed(() => activeItems(this.tab()?.items ?? []));
   protected readonly pending = signal<PendingItem[]>([]);
+  /** Decisión 400: lo que se toque ahora va para llevar (en la misma cuenta). */
+  protected readonly takeawayMode = signal(false);
+  protected readonly isTakeaway = isTakeawayNote;
+  protected readonly cleanNote = noteWithoutTakeaway;
   protected readonly pendingCount = computed(() => this.pending().reduce((n, p) => n + p.quantity, 0));
   protected readonly pendingSum = computed(() => pendingTotal(this.pending()));
   protected readonly pane = signal<'tab' | 'add'>('tab');
@@ -817,9 +876,19 @@ export class TabComponent implements OnInit, HasUnsavedChanges {
   private pushPending(p: Picking, pick: ModifierPick): void {
     this.pending.update((list) => addPending(list, {
       productId: p.lookup.productId, unitId: p.lookup.unitId, name: p.lookup.name, quantity: 1, basePrice: p.basePrice,
-      openPrice: p.lookup.openPrice === true, modifiers: pick.modifiers, note: pick.note,
+      openPrice: p.lookup.openPrice === true, modifiers: pick.modifiers,
+      note: this.takeawayMode() ? withTakeawayNote(pick.note, true) : pick.note,
     }));
     this.picking.set(null);
+  }
+
+  protected toggleTakeawayMode(): void {
+    this.takeawayMode.update((on) => !on);
+    this.pane.set('add');
+  }
+
+  protected toggleLineTakeaway(key: string): void {
+    this.pending.update((list) => togglePendingTakeaway(list, key));
   }
 
   protected step(key: string, delta: number): void {
@@ -836,6 +905,7 @@ export class TabComponent implements OnInit, HasUnsavedChanges {
       next: (t) => {
         this.tab.set(t);
         this.pending.set([]);
+        this.takeawayMode.set(false);
         this.pane.set('tab');
         this.messages.add({ severity: 'success', summary: send ? 'Enviado a cocina' : 'Agregado a la cuenta', life: 2000 });
       },
@@ -1008,6 +1078,7 @@ export class TabComponent implements OnInit, HasUnsavedChanges {
 
   protected cancelled(): void {
     this.pending.set([]);
+    this.takeawayMode.set(false);
     void this.router.navigate(['/app/mesas']);
   }
 

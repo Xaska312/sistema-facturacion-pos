@@ -913,6 +913,10 @@ export interface ReportSummary {
   ordersTotal: number;
   /** Anticipos de pedidos recibidos en el periodo, neto de devoluciones. */
   depositsTotal: number;
+  /** Lo que las ventas del periodo (entregas de pedidos) pagaron con anticipos recibidos antes (decisión 398). */
+  appliedDepositsTotal: number;
+  /** Total vendido contando los pedidos en el mes en que se pagan: total − anticipos aplicados + anticipos recibidos. */
+  paidTotal: number;
 }
 
 /** Fila agrupada por día, sucursal o vendedor. */

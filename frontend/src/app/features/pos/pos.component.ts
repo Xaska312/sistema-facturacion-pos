@@ -2014,7 +2014,7 @@ export class PosComponent implements OnInit, OnDestroy, HasUnsavedChanges {
    * mano mientras el cliente paga. Queda en la auditoría como "Abrir cajón" porque la venta aún no existe.
    */
   private openDrawerOnCharge(): void {
-    if (this.drawerOpenedForCharge || !this.printer.prefs().drawerOnChargeOpen || !this.canOpenDrawer()) {
+    if (this.drawerOpenedForCharge || !this.printer.prefs().drawerOnCharge || !this.canOpenDrawer()) {
       return;
     }
     this.drawerOpenedForCharge = true;
