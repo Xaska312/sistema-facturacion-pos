@@ -14,7 +14,7 @@ export const RELEASES: readonly Release[] = [
     id: '2026-12-17',
     title: 'Restaurante más ágil',
     items: [
-      'En Mesas, "Para llevar" es una mesa más: toca "+ Para llevar" y cada pedido queda con su color, como las mesas.',
+      'En la cuenta de una mesa, "Para llevar" marca lo que alguien pide para llevar: va en la misma cuenta y cocina lo ve.',
       'En la pantalla de cocina, marca la casilla de cada plato apenas sale; con todos, la comanda queda Lista sola.',
       'En Vender y al pedir en una mesa, "Todas las categorías" las muestra en orden, sin deslizar la fila.',
     ],

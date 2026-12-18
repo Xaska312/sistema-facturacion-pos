@@ -190,7 +190,7 @@ export const SCREEN_HELP: Readonly<Record<string, HelpTopic>> = {
     tips: [
       'Toca una mesa libre (verde) para abrir su cuenta; una ocupada para pedir, mover, unir o cobrar.',
       'Los colores dicen en qué va cada mesa: gris pidiendo, amarillo en cocina, azul platos listos, morado comiendo y rojo pidió la cuenta.',
-      'Para llevar va con las mesas: toca "+ Para llevar" para abrir un pedido; cada uno queda como una mesa más.',
+      'Si alguien de una mesa pide algo para llevar, toca "Para llevar" en su cuenta: va en la misma cuenta y cocina lo ve marcado.',
       'Lo pedido queda pendiente hasta "Agregar a la cuenta" o "Enviar a cocina"; Cobrar abre Vender y libera la mesa.',
     ],
   },

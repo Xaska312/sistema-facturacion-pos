@@ -468,7 +468,8 @@ export const MANUAL: readonly ManualChapter[] = [
             + 'sale la comanda de una vez). Puedes volver a pedir más tarde las veces que quieras.',
           'Para quitar algo toca la caneca y elige el motivo ("El cliente cambió de opinión", "Error al tomar el pedido", "Se acabó el producto"…) o escribe otro: queda tachado en la cuenta.',
           'Con "Mover" la pasas a otra mesa libre y con "Unir" traes los productos de otra cuenta (esa mesa queda libre).',
-          'Para llevar va con las mesas, como una mesa más: toca "+ Para llevar" (en el filtro de arriba también puedes ver solo los para llevar). Cada pedido abierto queda con su color y su total, como una mesa. El domicilio se abre con el botón "Domicilio" de arriba y pide la dirección.',
+          'Si alguien de la mesa pide algo para llevar (esté pidiendo o ya comiendo), toca "Para llevar" en la cuenta, junto a Mover: lo que toques desde ahí va para llevar, en la misma cuenta, y sale marcado "PARA LLEVAR" en la cocina y en la comanda. Cada línea por agregar tiene una bolsita para marcarla o quitarla. Al enviar, el botón se apaga solo.',
+          'Para alguien que llega al local a pedir para llevar, sin mesa, y para los domicilios, usa los botones "Para llevar" y "Domicilio" de arriba en Mesas; el domicilio pide la dirección.',
           'Para alguien que no está en una mesa (en la barra, de pie o en una silla suelta viendo el partido) toca "Cuenta sin mesa" y escribe algo para reconocerlo: "Juan, camisa azul". Pide y cobra igual que una mesa; si después se sienta en una, usa "Mover".',
         ],
         tips: [
@@ -485,7 +486,7 @@ export const MANUAL: readonly ManualChapter[] = [
         summary: 'Con Mesas encendido, los domicilios y los pedidos para llevar se atienden como una cuenta más, sin mesa: '
           + 'pides, envías a cocina y cobras igual. El domicilio guarda el teléfono y la dirección, y salen impresos.',
         steps: [
-          'Ve a Mesas. Para un domicilio toca "Domicilio" arriba del salón; para llevar, toca la baldosa "+ Para llevar", que está con las mesas.',
+          'Ve a Mesas y toca "Domicilio" (o "Para llevar") arriba del salón. Si es alguien que ya está en una mesa, mejor toca "Para llevar" dentro de la cuenta de esa mesa.',
           'En un domicilio escribe el nombre del cliente, el teléfono y la dirección (la dirección es obligatoria). En para llevar el nombre es opcional.',
           'Toca "Abrir cuenta", pide los productos (o búscalos en "Buscar en la carta") y toca "Agregar a la cuenta" o "Enviar a cocina".',
           'Para cambiar el teléfono, la dirección o anotar algo ("paga con 50 mil", "sin cebolla") toca "Datos" en la cuenta.',
@@ -493,7 +494,7 @@ export const MANUAL: readonly ManualChapter[] = [
           'Cuando pague, toca "Cobrar" (necesitas la caja abierta). El tiquete del cobro lleva el nombre, la dirección, el teléfono y la nota.',
         ],
         tips: [
-          'Los para llevar abiertos salen con las mesas, en "Para llevar", cada uno como una mesa; los domicilios, abajo en "Cuentas sin mesa y domicilios".',
+          'Los domicilios y para llevar abiertos salen abajo en Mesas, en "Cuentas sin mesa, para llevar y domicilios".',
           'La comanda de cocina también lleva la dirección y el teléfono, para que quien despacha sepa a dónde va.',
           'Si después vuelves a imprimir el tiquete desde Ventas ya no salen la dirección ni el teléfono: la venta no los guarda.',
           'Si el domicilio no se entregó, toca "Cancelar cuenta" y elige "No se pudo entregar el domicilio".',
@@ -538,7 +539,7 @@ export const MANUAL: readonly ManualChapter[] = [
           'Toca "Activar sonido" (el navegador lo pide una vez) y "Pantalla completa".',
           'Si hay varias estaciones, arriba elige cuáles ve esta pantalla (por ejemplo, solo Cocina; el bar tiene la suya).',
           'Cada producto tiene su casilla: márcala apenas ese plato sale (la comida no sale toda a la vez). En la cuenta, '
-            + 'el mesero ve ese plato "Listo para llevar". Con el primero la comanda pasa a "Preparando".',
+            + 'el mesero ve ese plato "Listo en cocina". Con el primero la comanda pasa a "Preparando".',
           'Cuando marcas el último, la comanda queda "Lista" sola: a quien la envió le llega un aviso con sonido y en '
             + 'Mesas la mesa dice "Lista". También puedes tocar "Preparando" y "Lista" para toda la comanda de una vez.',
           'Cuando el mesero lo lleve, él lo marca "Entregada" en la cuenta (o la cocina en la pantalla) y sale de la lista.',

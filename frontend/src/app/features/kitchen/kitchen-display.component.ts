@@ -11,6 +11,7 @@ import { LiveReplacedComponent } from '../../core/realtime/live-replaced.compone
 import { XIconComponent } from '../../shared/icons/xicon.component';
 import { formatQuantity } from '../../shared/money';
 import { alarm, chime, unlockSound } from '../../shared/sound';
+import { isTakeawayNote, noteWithoutTakeaway } from '../dining/pending-items';
 import { minutesSince, preparedProgress, ticketStatusLabel, urgency, withPrepared } from './ticket-labels';
 
 const STATIONS_KEY = 'pos.kitchenDisplay.stations';
@@ -135,7 +136,9 @@ function saveStations(ids: readonly string[]): void {
                           <p class="text-xl font-semibold">+ {{ m.name }}{{ m.quantity > 1 ? ' ×' + m.quantity : '' }}</p>
                         }
                       }
-                      @if (i.note) { <p class="text-xl font-bold italic">“{{ i.note }}”</p> }
+                      <!-- Decisión 400: lo que alguien de la mesa pidió para llevar sale destacado. -->
+                      @if (isTakeaway(i.note)) { <p class="highlight">Para llevar</p> }
+                      @if (cleanNote(i.note); as n) { <p class="text-xl font-bold italic">“{{ n }}”</p> }
                       </div>
                     </li>
                   }
@@ -300,6 +303,8 @@ export class KitchenDisplayComponent implements OnInit {
   protected readonly q = formatQuantity;
   protected readonly statusLabel = ticketStatusLabel;
   protected readonly progress = preparedProgress;
+  protected readonly isTakeaway = isTakeawayNote;
+  protected readonly cleanNote = noteWithoutTakeaway;
   private readonly now = signal(new Date());
 
   protected readonly counts = computed(() => {
