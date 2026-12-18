@@ -311,7 +311,7 @@ export const MANUAL: readonly ManualChapter[] = [
           'Con "Imprimir comprobante" (tiquete), "Descargar PDF" (hoja carta con tu logo, para enviarla) o "Enviar por WhatsApp" le das al cliente el detalle del pedido, lo abonado y lo que falta.',
         ],
         tips: [
-          'Para distribuidores: registra cada tienda como cliente con cupo de fiado, toma su pedido sin anticipo y al entregar fía lo que no te paguen; lo cobras después en Fiados con "Abonar".',
+          'Para distribuidores: registra cada tienda como cliente con cupo de fiado y la lista Mayorista, toma su pedido sin anticipo y despáchalo en una ruta de entrega (ver "Rutas de entrega"); lo que no te paguen queda fiado y lo cobras después en Fiados con "Abonar".',
           'Si no tienes el producto en el catálogo, crea uno genérico (por ejemplo "Mesón en granito" en M2 o "Torta por encargo" en unidades) con precio libre.',
           'El pedido no mueve inventario ni ingresos: eso pasa al entregarlo. El anticipo sí entra a la caja el día que lo recibes y en el cierre sale como "Anticipos de pedidos".',
           'En Reportes → Resumen, "Pedidos del periodo" muestra los pedidos que tomaste y los anticipos que recibiste en esas fechas, aunque la venta quede para el día de la entrega. Así el mes no se ve vacío si entregas el siguiente.',
@@ -325,6 +325,28 @@ export const MANUAL: readonly ManualChapter[] = [
           'Cancelar un pedido devuelve el anticipo que no se ha aplicado (en efectivo sale de tu caja). Solo el dueño o un administrador cancelan.',
         ],
         who: 'Propietario, Administrador, Cajero y Vendedor crean, cobran anticipos y entregan; el Contador solo consulta.',
+      },
+      {
+        id: 'rutas',
+        title: 'Rutas de entrega (distribuidoras)',
+        summary: 'Para distribuidoras que venden al detal en el mostrador y por mayor con pedidos que salen en un carro o una moto: qué pedidos lleva cada repartidor, cuánto debe cobrar y, cuando vuelve, qué se entregó, cómo le pagaron y qué regresó.',
+        steps: [
+          'Prende el módulo "Rutas de entrega" en Ajustes (o elige el tipo de negocio Distribuidora, que lo trae prendido). Necesita Pedidos.',
+          'Durante el día toma los pedidos de las tiendas en Pedidos, con la dirección. Si el cliente tiene la lista de precios Mayorista, el pedido toma ese precio solo.',
+          'Cuando el carro va a salir, ve a Rutas y toca "Nueva ruta": escribe quién reparte, su celular y la zona, y marca los pedidos que lleva. Después puedes cambiar el orden con las flechas, agregar o sacar pedidos.',
+          'Toca "Imprimir hoja de ruta" o "Mandar por WhatsApp": el repartidor recibe cada parada con el cliente, la dirección, el teléfono, lo que lleva y cuánto debe cobrar.',
+          'Cuando vuelve, con tu caja abierta, marca cada parada. "Entregado": marca lo que recibió (si recibió menos, cambia la cantidad en "Recibió") y cómo pagó: efectivo, transferencia, fiado o una mezcla. Se registra la venta y el inventario baja.',
+          'Si no lo recibió, toca "No se entregó" y elige el motivo. El pedido sigue pendiente y no sale nada del inventario.',
+          'Toca "Cerrar ruta". Te dice cuánto efectivo debe entregarte el repartidor; lo que no se entregó vuelve a quedar listo para otra ruta.',
+        ],
+        tips: [
+          'El inventario solo baja con lo que el cliente recibió. Lo que regresa en el carro nunca salió del sistema, así que no hay que devolverlo a mano.',
+          'Si una tienda recibe una parte, lo que falta queda pendiente en su pedido. Si ya no lo quiere, edita el pedido y quítalo.',
+          'Las ventas de la ruta quedan en la caja de quien las registra al cerrar, como cualquier venta: el efectivo que trae el repartidor entra ahí.',
+          'Para vender por mayor en el mostrador, asigna la lista Mayorista al cliente (en Clientes) o crea un cliente "Mostrador por mayor" con esa lista y elígelo en Vender.',
+          'En Pedidos, los que van en una ruta abierta salen como "En ruta" con el número de la ruta.',
+        ],
+        who: 'Propietario, Administrador, Cajero y Vendedor arman rutas y registran las entregas (registrar una entrega pide también poder vender); el Contador solo consulta.',
       },
       {
         id: 'cotizaciones',

@@ -75,6 +75,9 @@ const FILTERS: { value: OrderFilter; label: string }[] = [
       </ng-template>
       <ng-template appCell="status" let-row>
         <app-status-badge [status]="badge(row).key" [label]="badge(row).label" />
+        @if (row.routeNumber && row.status === 'OPEN') {
+          <a class="block text-xs text-brand hover:underline font-mono" [routerLink]="['/app/rutas', row.routeId]">{{ row.routeNumber }}</a>
+        }
       </ng-template>
       <ng-template appCell="progress" let-row>
         <span class="tabular-nums">{{ row.deliveredCount }} de {{ row.itemCount }}</span>

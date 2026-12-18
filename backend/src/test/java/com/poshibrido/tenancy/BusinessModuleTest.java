@@ -29,9 +29,11 @@ class BusinessModuleTest {
         assertThat(BusinessType.RESTAURANT.defaultModules()).containsExactlyInAnyOrder(ORDERS, MODIFIERS,
                 BusinessModule.TABLES, BusinessModule.KITCHEN);
         assertThat(BusinessType.PHARMACY.defaultModules()).containsExactlyInAnyOrder(CREDIT, ORDERS, QUOTES, MEDICINES);
+        assertThat(BusinessType.DISTRIBUTOR.defaultModules()).containsExactlyInAnyOrder(CREDIT, ORDERS, QUOTES,
+                BusinessModule.ROUTES);
         assertThat(EnumSet.allOf(BusinessType.class).stream().filter(BusinessType::isOpen))
                 .containsExactlyInAnyOrder(BusinessType.RETAIL, BusinessType.SERVICES, BusinessType.RESTAURANT,
-                        BusinessType.PHARMACY);
+                        BusinessType.PHARMACY, BusinessType.DISTRIBUTOR);
     }
 
     @Test
@@ -56,7 +58,15 @@ class BusinessModuleTest {
         assertThat(BusinessModule.effectivePermissions(roles, EnumSet.allOf(BusinessModule.class)))
                 .containsExactly("credit:manage", "orders:manage", "quotes:read", "audit:read", "module:credit",
                         "module:orders", "module:quotes", "module:variants", "module:scale", "module:modifiers",
-                        "module:tables", "module:kitchen", "module:medicines");
+                        "module:tables", "module:kitchen", "module:medicines", "module:routes");
+    }
+
+    @Test
+    void routesNeedOrders() {
+        assertThat(BusinessModule.ROUTES.requires()).contains(ORDERS);
+        assertThat(BusinessModule.missingRequirement(EnumSet.of(BusinessModule.ROUTES, CREDIT)))
+                .contains(BusinessModule.ROUTES);
+        assertThat(BusinessModule.missingRequirement(EnumSet.of(BusinessModule.ROUTES, ORDERS))).isEmpty();
     }
 
     @Test

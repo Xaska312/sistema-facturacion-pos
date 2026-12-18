@@ -7,7 +7,7 @@ import { XIconName } from './icons/xicons';
  * desde la 287 (con aviso de lo que aún no tiene).
  */
 export type BusinessModule = 'CREDIT' | 'ORDERS' | 'QUOTES' | 'VARIANTS' | 'SCALE' | 'MODIFIERS' | 'TABLES' | 'KITCHEN'
-  | 'MEDICINES';
+  | 'MEDICINES' | 'ROUTES';
 
 export interface BusinessTypeInfo {
   code: BusinessType;
@@ -26,12 +26,12 @@ export interface BusinessModuleInfo {
   label: string;
   description: string;
   glyph: XIconName;
-  /** Módulo que necesita encendido (Cocina se alimenta de las cuentas de Mesas). */
+  /** Módulo que necesita encendido (Cocina se alimenta de las cuentas de Mesas; Rutas reparte Pedidos). */
   requires?: BusinessModule;
 }
 
 export const BUSINESS_TYPES: readonly BusinessTypeInfo[] = [
-  { code: 'RETAIL', label: 'Comercio', description: 'Tienda, papelería, ropa, ferretería, distribuidora…', glyph: 'type-retail',
+  { code: 'RETAIL', label: 'Comercio', description: 'Tienda, papelería, ropa, ferretería, almacén…', glyph: 'type-retail',
     open: true, defaultModules: ['CREDIT', 'ORDERS', 'QUOTES', 'VARIANTS', 'SCALE'] },
   { code: 'SERVICES', label: 'Servicios', description: 'Taller, impresiones, instalaciones, mantenimiento…',
     glyph: 'type-services', open: true, defaultModules: ['CREDIT', 'ORDERS', 'QUOTES'] },
@@ -41,6 +41,8 @@ export const BUSINESS_TYPES: readonly BusinessTypeInfo[] = [
     glyph: 'type-pharmacy', open: true, defaultModules: ['CREDIT', 'ORDERS', 'QUOTES', 'MEDICINES'],
     notice: 'La factura electrónica de la DIAN y el control especial (libro oficial y Anexo 13) llegan después. '
       + 'Mientras tanto, el tiquete es un comprobante interno.' },
+  { code: 'DISTRIBUTOR', label: 'Distribuidora', description: 'Venta al detal y por mayor, pedidos y rutas de entrega.',
+    glyph: 'type-distributor', open: true, defaultModules: ['CREDIT', 'ORDERS', 'QUOTES', 'ROUTES'] },
 ];
 
 export const BUSINESS_MODULES: readonly BusinessModuleInfo[] = [
@@ -57,6 +59,8 @@ export const BUSINESS_MODULES: readonly BusinessModuleInfo[] = [
     glyph: 'kitchen', requires: 'TABLES' },
   { code: 'MEDICINES', label: 'Medicamentos', description: 'Ficha del medicamento (registro INVIMA, CUM, principio activo, venta con fórmula) y catálogo del INVIMA.',
     glyph: 'type-pharmacy' },
+  { code: 'ROUTES', label: 'Rutas de entrega', description: 'Pedidos que salen con un repartidor, hoja de ruta y cierre cuando vuelve.',
+    glyph: 'routes', requires: 'ORDERS' },
 ];
 
 export function businessTypeInfo(code: BusinessType | null | undefined): BusinessTypeInfo {

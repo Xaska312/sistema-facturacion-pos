@@ -98,6 +98,11 @@ export const XICONS = {
     fill: '<path d="M13.5 9c0-3.5 1.5-6 3.5-6v9h-3.5z"/><rect x="6" y="3" width="4" height="9" rx="2"/>' },
   'type-pharmacy': { stroke: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 7.5v9M7.5 12h9"/>',
     fill: '<rect x="3" y="3" width="18" height="18" rx="4"/>' },
+  // Distribuidora y rutas de entrega (decisión 401).
+  'type-distributor': { stroke: '<path d="M2 6h11v10H2z"/><path d="M13 9h4l3.5 3.5V16H13"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
+    fill: '<path d="M2 6h11v10H2z"/>' },
+  routes: { stroke: '<path d="M12 21s-5-5.2-5-9a5 5 0 0 1 10 0c0 3.8-5 9-5 9z"/><circle cx="12" cy="12" r="1.8"/><path d="M4 21h4M16 21h4"/>',
+    fill: '<path d="M12 21s-5-5.2-5-9a5 5 0 0 1 10 0c0 3.8-5 9-5 9z"/>' },
   variants: { stroke: '<path d="M9 3 4 6l2 4 2-1v12h8V9l2 1 2-4-5-3a3 3 0 0 1-6 0z"/>',
     fill: '<path d="M8 9v12h8V9z"/>' },
   scale: { stroke: '<path d="M12 4v16M6 20h12M5 7h14"/><path d="M5 7 2.5 13a2.5 2.5 0 0 0 5 0zM19 7l-2.5 6a2.5 2.5 0 0 0 5 0z"/>',

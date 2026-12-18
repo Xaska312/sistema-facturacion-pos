@@ -61,9 +61,11 @@ public class BusinessProfileService {
         requireOwnerCanChoose(tenant.getBusinessType(), type);
         Set<BusinessModule> requested = modules == null ? Set.of() : Set.copyOf(modules);
         BusinessModule.missingRequirement(requested).ifPresent(m -> {
-            throw new BusinessRuleException(m == BusinessModule.KITCHEN
-                    ? "Cocina y comandas necesita Mesas encendido."
-                    : "Ese módulo necesita otro que está apagado.");
+            throw new BusinessRuleException(switch (m) {
+                case KITCHEN -> "Cocina y comandas necesita Mesas encendido.";
+                case ROUTES -> "Rutas de entrega necesita Pedidos encendido.";
+                default -> "Ese módulo necesita otro que está apagado.";
+            });
         });
         apply(tenant, actorId, type, requested, "dueño");
         return view(tenant, actorId);
@@ -93,7 +95,7 @@ public class BusinessProfileService {
         }
         if (!requested.isOpen() && requested != current) {
             throw new BusinessRuleException("Ese tipo de negocio estará disponible pronto. Por ahora elige Comercio, "
-                    + "Servicios o Restaurante.");
+                    + "Servicios, Restaurante, Droguería o Distribuidora.");
         }
     }
 
