@@ -118,9 +118,11 @@
    "Si no tienes el código, escribe el nombre en el mismo campo (por ejemplo \"arroz\"): la lista muestra solo lo que coincide. Toca el producto, o pulsa Enter si hay uno solo.",
    "Para varias unidades escribe la cantidad, un asterisco y el código: 3*7701234567890.",
    "En el celular toca el campo grande \"Buscar producto por nombre o código\" que está arriba.",
-   "También puedes tocar \"Todas las categorías\": salen todas en orden, eliges una y tocas el producto. El botón queda con el nombre de la categoría elegida."
+   "También puedes tocar \"Todas las categorías\": salen todas en orden, eliges una y tocas el producto. El botón queda con el nombre de la categoría elegida. Si prefieres la fila de categorías que se desliza de lado, cámbialo en Ajustes → Ventas e impuestos → \"Categorías en Vender y Mesas\".",
+   "Si el producto se vende en varias presentaciones (por ejemplo cerveza por unidad o por canasta de 30), al tocarlo o buscarlo por nombre sale \"¿Cómo lo vendes?\": elige la unidad o la canasta y entra con su precio. El inventario descuenta las unidades que trae."
   ],
   "tips": [
+   "Las presentaciones se crean en Productos → el producto → \"Más opciones\" → Presentaciones (cuántas unidades trae y su precio). Si a la canasta le pones su propio código de barras (en \"Identifica\" elige la canasta), al escanearlo entra directo como canasta.",
    "Cambia la cantidad de una línea con − y +. Tócala para escribir la cantidad o, si tu rol lo permite, un descuento en porcentaje (el máximo se define en Ajustes).",
    "Si quitas una línea por error, toca \"Deshacer\".",
    "Con la estrella dejas un producto en Favoritos para encontrarlo rápido.",
@@ -1497,6 +1499,7 @@
    "Permitir vender sin existencias: útil si aún no tienes el inventario exacto.",
    "Los precios incluyen impuestos: márcalo si el precio de venta que escribes ya trae el IVA.",
    "Encabezado de los documentos: lo que sale debajo del nombre del negocio en tiquetes, pedidos, cotizaciones e informes de caja. Escribe un dato por renglón y en el orden que quieras (por ejemplo NIT, dirección y celular). Si lo dejas vacío, sale la dirección y el teléfono de la sede.",
+   "Categorías en Vender y Mesas: con \"Botón Todas las categorías\" (lo normal) se abren todas en orden con un botón; con \"Fila de categorías\" salen en una fila que se desliza de lado, como antes.",
    "Pie del recibo: el texto que sale al final de cada tiquete.",
    "Enviarme el resumen de cada cierre de caja: llega al correo del dueño cada vez que se cierra una caja.",
    "El día del negocio empieza a las: para bares y negocios que cierran de madrugada. Con 6:00 a. m., lo vendido hasta esa hora cuenta en el día anterior en Reportes, Inicio y Aska. La caja no cambia: se cierra por turno.",

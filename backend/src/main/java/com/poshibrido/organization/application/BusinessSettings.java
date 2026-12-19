@@ -14,10 +14,13 @@ import java.math.BigDecimal;
  * incluido y la app se lo quita al guardarlos; el costo guardado siempre es sin IVA (decisión 348).
  * {@code dayStartHour}: hora en que empieza el día del negocio, de 0 (medianoche) a 11 (decisión 380). Un bar que
  * cierra a las 3 a. m. pone 6: lo vendido hasta las 6 a. m. del sábado cuenta en el viernes en reportes e Inicio.
+ * {@code categoryPanel}: en la cuadrícula de Vender y Mesas, las categorías salen con el botón "Todas las categorías"
+ * (decisión 400, por defecto); en falso, como antes: una fila que se desliza de lado (decisión 402).
  */
 public record BusinessSettings(boolean allowNegativeStock, boolean pricesIncludeTax, String timezone,
                                String currency, String receiptFooter, BigDecimal maxDiscountPercent,
                                boolean cashCloseEmail, int quoteValidityDays, String quoteTerms,
                                int tipPercent, int expiryAlertMonths, String receiptHeader,
-                               String creditReminder, boolean costsIncludeTax, int dayStartHour) {
+                               String creditReminder, boolean costsIncludeTax, int dayStartHour,
+                               boolean categoryPanel) {
 }

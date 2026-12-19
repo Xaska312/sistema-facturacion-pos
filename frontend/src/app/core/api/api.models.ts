@@ -244,6 +244,8 @@ export interface BusinessSettings {
   costsIncludeTax?: boolean;
   /** Hora en que empieza el día del negocio, 0 (medianoche) a 11 (decisión 380). */
   dayStartHour?: number;
+  /** Categorías de Vender con "Todas las categorías" (true, por defecto) o en una fila como antes (decisión 402). */
+  categoryPanel?: boolean;
 }
 
 export interface Department {
@@ -850,6 +852,8 @@ export interface PosConfig {
   tipPercent?: number;
   /** Encabezado libre del negocio (decisión 331), para el tiquete hecho sin internet (decisión 332). */
   receiptHeader?: string | null;
+  /** Categorías con "Todas las categorías" (true) o en una fila deslizable (decisión 402); sin dato, true. */
+  categoryPanel?: boolean;
 }
 
 export interface SaleItemInput {

@@ -201,6 +201,16 @@ const TIMEZONE_LABEL: Record<string, string> = {
             <span class="block text-sm text-muted">Al cerrar una caja, al correo del dueño llegan las ventas, los medios
               de pago y la diferencia del arqueo, aunque cierre un cajero.</span></span>
         </label>
+        <!-- Decisión 402 -->
+        <label class="flex flex-col gap-1 max-w-md">
+          <span class="text-sm font-medium">Categorías en Vender y Mesas</span>
+          <select formControlName="categoryPanel" class="border rounded px-2 py-2" aria-describedby="category-panel-help">
+            <option [ngValue]="true">Botón "Todas las categorías" (en orden alfabético)</option>
+            <option [ngValue]="false">Fila de categorías que se desliza de lado (como antes)</option>
+          </select>
+          <span id="category-panel-help" class="text-xs text-muted">Cómo se eligen las categorías encima de los
+            productos al vender y al pedir en una mesa.</span>
+        </label>
         <div class="grid gap-4 md:grid-cols-2">
           <label class="flex flex-col gap-1">
             <span class="text-sm font-medium">Descuento máximo sin autorización (%)</span>
@@ -488,6 +498,7 @@ export class SettingsComponent implements OnInit {
     tipPercent: [10, [Validators.required, Validators.min(0), Validators.max(20)]],
     expiryAlertMonths: [3, [Validators.required, Validators.min(1), Validators.max(12)]],
     dayStartHour: [0, [Validators.required, Validators.min(0), Validators.max(11)]],
+    categoryPanel: [true],
     creditReminder: [DEFAULT_REMINDER, Validators.maxLength(MAX_REMINDER)],
   });
   private readonly reminderText = toSignal(this.form.controls.creditReminder.valueChanges,
@@ -538,9 +549,10 @@ export class SettingsComponent implements OnInit {
 
   /** Vacío en el servidor = el mensaje de siempre, que se muestra escrito para poder editarlo. */
   private toForm(settings: BusinessSettings):
-    BusinessSettings & { creditReminder: string; costsIncludeTax: boolean; dayStartHour: number } {
+    BusinessSettings & { creditReminder: string; costsIncludeTax: boolean; dayStartHour: number; categoryPanel: boolean } {
     return { ...settings, creditReminder: settings.creditReminder?.trim() || DEFAULT_REMINDER,
-      costsIncludeTax: settings.costsIncludeTax !== false, dayStartHour: settings.dayStartHour ?? 0 };
+      costsIncludeTax: settings.costsIncludeTax !== false, dayStartHour: settings.dayStartHour ?? 0,
+      categoryPanel: settings.categoryPanel !== false };
   }
 
   protected insertVariable(box: HTMLTextAreaElement, key: string): void {

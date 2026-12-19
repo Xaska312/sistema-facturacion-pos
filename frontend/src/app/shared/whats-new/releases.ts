@@ -11,6 +11,15 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    id: '2026-12-19',
+    title: 'Vende por unidad o por canasta',
+    items: [
+      'Si un producto tiene presentaciones (canasta, caja, paca), al tocarlo en Vender te pregunta cuál vendes y la cobra con su precio.',
+      'También al buscarlo por nombre. El inventario descuenta las unidades que trae la presentación.',
+      'Si prefieres las categorías en la fila de antes, elígelo en Ajustes → Ventas e impuestos → "Categorías en Vender y Mesas".',
+    ],
+  },
+  {
     id: '2026-12-17',
     title: 'Restaurante más ágil',
     items: [

@@ -129,6 +129,20 @@ describe('ProductGridComponent', () => {
     expect(button?.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('con la opción de Ajustes, las categorías van en la fila de antes, en su orden (decisión 402)', () => {
+    catalog.categories.and.returnValue(of([...categories, { id: 'c3', parentId: null, name: 'Almuerzos', active: true }]));
+    fixture = TestBed.createComponent(ProductGridComponent);
+    fixture.componentRef.setInput('categoryPanel', false);
+    fixture.detectChanges();
+    expect(element().querySelector('button[aria-controls="all-categories"]')).toBeNull();
+    const nav = element().querySelector('nav[aria-label="Categorías de productos"]')!;
+    const chips = Array.from(nav.querySelectorAll('button')).map((b) => b.textContent?.trim());
+    expect(chips).toEqual(['Favoritos', 'Todos', 'Bebidas', 'Almuerzos']);
+    (nav.querySelectorAll('button')[2] as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(catalog.products).toHaveBeenCalledWith(jasmine.objectContaining({ categoryId: 'c1' }));
+  });
+
   it('con favoritos abre esa pestaña, en su orden y sin los que ya no existen', () => {
     catalog.product.and.callFake((id: string) =>
       id === 'x' ? throwError(() => new Error('404')) : of(product(id, id === 'a' ? 'Gaseosa' : 'Agua')));

@@ -86,6 +86,11 @@ export class OfflineCatalogService {
     return gridCategories(this.catalog()?.categories ?? []);
   }
 
+  /** Las filas del producto en la copia: una por presentación (decisión 402). */
+  rowsOf(productId: string): OfflineCatalogItem[] {
+    return this.items().filter((i) => i.productId === productId);
+  }
+
   search(text: string): OfflineCatalogItem[] {
     return searchItems(this.items(), text);
   }

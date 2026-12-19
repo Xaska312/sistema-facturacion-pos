@@ -48,13 +48,15 @@ public class BusinessSettingsService implements BusinessSettingsApi {
     /** Hora en que empieza el día del negocio (decisión 380): 0 = medianoche. */
     static final String DAY_START_HOUR = "day_start_hour";
     static final int MAX_DAY_START_HOUR = 11;
+    /** Categorías de Vender con el botón "Todas las categorías" (true) o en una fila deslizable (decisión 402). */
+    static final String CATEGORY_PANEL = "pos_category_panel";
 
     /** Monedas soportadas. En el MVP solo pesos colombianos. */
     private static final Set<String> CURRENCIES = Set.of("COP");
 
     private static final BusinessSettings DEFAULTS = new BusinessSettings(false, true, "America/Bogota", "COP",
             "Gracias por su compra", BigDecimal.ZERO.setScale(2), true, 15,
-            "Precios sujetos a cambio después de la fecha de validez.", 10, 3, "", "", true, 0);
+            "Precios sujetos a cambio después de la fecha de validez.", 10, 3, "", "", true, 0, true);
 
     private final BusinessSettingRepository repository;
     private final AuditLogger audit;
@@ -79,7 +81,8 @@ public class BusinessSettingsService implements BusinessSettingsApi {
                 values.getOrDefault(RECEIPT_HEADER, DEFAULTS.receiptHeader()),
                 values.getOrDefault(CREDIT_REMINDER, DEFAULTS.creditReminder()),
                 bool(values, COSTS_INCLUDE_TAX, DEFAULTS.costsIncludeTax()),
-                integer(values, DAY_START_HOUR, DEFAULTS.dayStartHour()));
+                integer(values, DAY_START_HOUR, DEFAULTS.dayStartHour()),
+                bool(values, CATEGORY_PANEL, DEFAULTS.categoryPanel()));
     }
 
     @Transactional
@@ -107,6 +110,7 @@ public class BusinessSettingsService implements BusinessSettingsApi {
         put(rows, CREDIT_REMINDER, ValueType.STRING, cleanReminder(requested.creditReminder()), actor);
         put(rows, COSTS_INCLUDE_TAX, ValueType.BOOLEAN, Boolean.toString(requested.costsIncludeTax()), actor);
         put(rows, DAY_START_HOUR, ValueType.INTEGER, Integer.toString(requested.dayStartHour()), actor);
+        put(rows, CATEGORY_PANEL, ValueType.BOOLEAN, Boolean.toString(requested.categoryPanel()), actor);
 
         BusinessSettings after = current();
         audit.log("SETTINGS_UPDATED", "business_settings", null, asMap(before), asMap(after));
@@ -221,6 +225,7 @@ public class BusinessSettingsService implements BusinessSettingsApi {
         map.put(CREDIT_REMINDER, s.creditReminder());
         map.put(COSTS_INCLUDE_TAX, s.costsIncludeTax());
         map.put(DAY_START_HOUR, s.dayStartHour());
+        map.put(CATEGORY_PANEL, s.categoryPanel());
         return map;
     }
 }

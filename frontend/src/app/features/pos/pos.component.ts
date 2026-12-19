@@ -79,6 +79,7 @@ import { POS_SHORTCUTS, methodIcon, methodLabel } from './pos-labels';
 import { POS_TOUR } from './pos-tour';
 import { PosHeaderComponent } from './pos-header.component';
 import { ProductGridComponent } from './product-grid.component';
+import { PresentationChoice, choiceLabel, offlinePresentationChoices, presentationChoices } from './presentation-choice';
 import { SearchRow, groupSearchResults, looksLikeName, pickFromMatches, searchRows } from './pos-cards';
 import { OfflineCatalogService } from '../../core/offline/offline-catalog.service';
 import { OfflineSalesService, isNetworkError } from '../../core/offline/offline-sales.service';
@@ -227,6 +228,7 @@ const STOCK_PAGES = 5;
             <app-product-grid class="flex-1" data-tour="products" [favoriteIds]="favorites()" [stock]="stock()"
                               [search]="typed()"
                               [onlyCategories]="saleCategories()" [restrictFavorites]="true"
+                              [categoryPanel]="config()?.categoryPanel !== false"
                               (pick)="pickProduct($event)" (pickModel)="openModel($event.id)"
                               (favoriteToggle)="toggleFavorite($event)" />
           </section>
@@ -323,6 +325,24 @@ const STOCK_PAGES = 5;
               [style]="{ width: '40rem' }" [breakpoints]="{ '640px': '100vw' }" (hidden)="focusScanner()">
       @if (variantModel(); as m) {
         <app-variant-picker [model]="m" [stockMap]="stock()" (pick)="pickVariant($event)" />
+      }
+    </app-dialog>
+
+    <!-- Presentación: unidad, canasta, caja… (decisión 402) -->
+    <app-dialog [header]="presentationPending()?.product?.name ?? 'Presentación'" [(visible)]="presentationOpen"
+              [modal]="true" [style]="{ width: '28rem' }" [breakpoints]="{ '640px': '100vw' }"
+              (shown)="focusPresentation()" (hidden)="focusScanner()">
+      @if (presentationPending(); as pending) {
+        <p class="text-sm text-muted mb-3">¿Cómo lo vendes?</p>
+        <div class="flex flex-col gap-2" role="group" aria-label="Presentaciones">
+          @for (choice of pending.choices; track choice.unitId; let i = $index) {
+            <button type="button" class="presentation-btn" [attr.data-presentation]="i"
+                    (click)="pickPresentation(choice)">
+              <span class="font-semibold">{{ choiceLabel(choice) }}</span>
+              <span class="whitespace-nowrap">{{ cop(choice.price) }}</span>
+            </button>
+          }
+        </div>
       }
     </app-dialog>
 
@@ -777,6 +797,22 @@ const STOCK_PAGES = 5;
       border-color: var(--brand);
     }
     /* Celular: parece un campo de búsqueda y abre la búsqueda por nombre. */
+    .presentation-btn {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      min-height: 3.25rem;
+      padding: 0.5rem 1rem;
+      border-radius: 0.75rem;
+      border: 1px solid var(--surface-border);
+      background: var(--surface);
+      text-align: left;
+    }
+    .presentation-btn:hover,
+    .presentation-btn:focus-visible {
+      border-color: var(--brand);
+    }
     .phone-search {
       display: flex;
       align-items: center;
@@ -1067,6 +1103,9 @@ export class PosComponent implements OnInit, OnDestroy, HasUnsavedChanges {
   protected customerText = '';
   protected searchOpen = false;
   protected variantOpen = false;
+  protected presentationOpen = false;
+  protected readonly presentationPending = signal<{ product: Product; choices: PresentationChoice[] } | null>(null);
+  protected readonly choiceLabel = choiceLabel;
   protected customerOpen = false;
   protected payOpen = false;
   protected receiptOpen = false;
@@ -1656,7 +1695,30 @@ export class PosComponent implements OnInit, OnDestroy, HasUnsavedChanges {
       this.code = '';
       this.typed.set('');
     }
+    const choices = this.offline()
+      ? offlinePresentationChoices(this.offlineCatalog.rowsOf(product.id), product.id)
+      : presentationChoices(product);
+    if (choices.length > 1 && this.session()) {
+      // Decisión 402: con presentaciones (canasta, caja…) se pregunta cuál; antes siempre entraba la unidad.
+      this.searchOpen = false;
+      this.presentationPending.set({ product, choices });
+      this.presentationOpen = true;
+      return;
+    }
     this.addById(product.id);
+  }
+
+  /** En el computador, el foco va a la primera opción: Enter la elige y las flechas/Tab recorren las demás. */
+  focusPresentation(): void {
+    setTimeout(() => focusOnDesktop(document.querySelector<HTMLElement>('[data-presentation="0"]')), 0);
+  }
+
+  pickPresentation(choice: PresentationChoice): void {
+    const pending = this.presentationPending();
+    this.presentationOpen = false;
+    if (pending) {
+      this.addById(pending.product.id, choice.unitId);
+    }
   }
 
   /** Un modelo con tallas (cuadrícula o búsqueda): se abre la ventana para elegir la talla. */
@@ -1676,13 +1738,13 @@ export class PosComponent implements OnInit, OnDestroy, HasUnsavedChanges {
     this.addById(variant.productId);
   }
 
-  private addById(productId: string): void {
+  private addById(productId: string, unitId: string | null = null): void {
     if (this.offline()) {
-      this.addOffline(productId);
+      this.addOffline(productId, unitId);
       return;
     }
     this.pendingLookups++;
-    this.sales.price(productId, null, this.customer().id || null)
+    this.sales.price(productId, unitId, this.customer().id || null)
       .pipe(finalize(() => this.lookupDone()))
       .subscribe({
         next: (price) => {
@@ -1692,7 +1754,7 @@ export class PosComponent implements OnInit, OnDestroy, HasUnsavedChanges {
         error: (error: unknown) => {
           if (isNetworkError(error)) {
             this.offlineSales.noteNetworkError();
-            this.addOffline(productId);
+            this.addOffline(productId, unitId);
             return;
           }
           this.payWhenReady = false;
@@ -1701,8 +1763,8 @@ export class PosComponent implements OnInit, OnDestroy, HasUnsavedChanges {
   }
 
   /** Sin conexión (decisión 332): el precio de la copia del catálogo. */
-  private addOffline(productId: string): void {
-    const price = this.offlineCatalog.price(productId, null);
+  private addOffline(productId: string, unitId: string | null = null): void {
+    const price = this.offlineCatalog.price(productId, unitId);
     if (!price) {
       this.payWhenReady = false;
       this.messages.add({ severity: 'warn', summary: 'Sin conexión',
@@ -2527,7 +2589,7 @@ export class PosComponent implements OnInit, OnDestroy, HasUnsavedChanges {
    */
   focusScanner(attempt = 0): void {
     setTimeout(() => {
-      if (this.searchOpen || this.variantOpen || this.customerOpen || this.payOpen || this.receiptOpen || this.helpOpen
+      if (this.searchOpen || this.variantOpen || this.presentationOpen || this.customerOpen || this.payOpen || this.receiptOpen || this.helpOpen
         || this.holdOpen || this.heldOpen || this.newCustomerOpen || this.openPriceOpen) {
         return;
       }
@@ -2555,7 +2617,7 @@ export class PosComponent implements OnInit, OnDestroy, HasUnsavedChanges {
 
   /** Incluye la confirmación de cancelar y los diálogos que se están cerrando (su máscara sigue en la página). */
   private anyDialogOpen(): boolean {
-    return this.searchOpen || this.variantOpen || this.customerOpen || this.payOpen || this.receiptOpen || this.helpOpen
+    return this.searchOpen || this.variantOpen || this.presentationOpen || this.customerOpen || this.payOpen || this.receiptOpen || this.helpOpen
       || this.holdOpen || this.heldOpen || this.newCustomerOpen || this.openPriceOpen
       || document.querySelector('.ui-dialog-mask') !== null;
   }

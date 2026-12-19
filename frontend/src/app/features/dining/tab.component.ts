@@ -155,7 +155,7 @@ interface Picking {
                      placeholder="Buscar en la carta: escribe el nombre (ej.: limonada)" aria-label="Buscar producto para pedir" />
             </div>
             <app-product-grid class="flex-1 min-h-0" [favoriteIds]="favorites()" [onlyCategories]="menuCategories()"
-                              [search]="term()" (pick)="pick($event)" (pickModel)="openModel($event)" (favoriteToggle)="toggleFavorite($event)" />
+                              [categoryPanel]="categoryPanel()" [search]="term()" (pick)="pick($event)" (pickModel)="openModel($event)" (favoriteToggle)="toggleFavorite($event)" />
           </section>
         }
 
@@ -721,7 +721,11 @@ export class TabComponent implements OnInit, HasUnsavedChanges {
     if (this.auth.hasPermission('module:modifiers')) {
       this.modifiersApi.pos().subscribe({ next: (c) => this.modifierCatalog.set(c), error: () => undefined });
     }
+    // Decisión 402: categorías con "Todas las categorías" o en fila, según Ajustes.
+    this.sales.config().subscribe({ next: (c) => this.categoryPanel.set(c.categoryPanel !== false), error: () => undefined });
   }
+
+  protected readonly categoryPanel = signal(true);
 
   /** Cartas activas de la sucursal de la cuenta (decisión 294) y la elegida (se recuerda en el equipo). */
   protected readonly menus = signal<DiningMenu[]>([]);
