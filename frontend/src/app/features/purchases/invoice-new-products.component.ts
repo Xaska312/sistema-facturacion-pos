@@ -8,8 +8,8 @@ import { OrganizationApi } from '../../core/api/organization.api';
 import { InvoiceDraftLine } from '../../core/api/purchases.api';
 import { permissionFlag } from '../../core/auth/permission-flag';
 import { formatCop } from '../../shared/money';
-import { marginOf } from '../products/catalog-text';
-import { NewProductRow, rowProblem, sizesNotice, sizesTotal, toItems, toRows } from './invoice-new-products';
+import { marginOf, priceFor } from '../products/catalog-text';
+import { NewProductRow, rowProblem, setPackaged, sizesNotice, sizesTotal, toItems, toRows } from './invoice-new-products';
 
 /**
  * Crear los que faltan (decisión 301): las líneas de la factura que no están en XASKA se revisan en una tabla y se
@@ -75,6 +75,25 @@ import { NewProductRow, rowProblem, sizesNotice, sizesTotal, toItems, toRows } f
               </div>
             </div>
 
+            @if (!r.withSizes) {
+              <!-- Decisión 403: paca ×12 que se vende por unidad. -->
+              <div class="flex flex-wrap items-center gap-2 text-sm mt-2">
+                <label class="flex items-center gap-2">
+                  <input type="checkbox" [ngModel]="r.perPackage !== null" (ngModelChange)="togglePack(r, $event)" />
+                  Se compra en empaque y se vende por unidad
+                </label>
+                @if (r.perPackage !== null) {
+                  <select class="field text-sm" [(ngModel)]="r.packageUnitCode" (ngModelChange)="touch()"
+                          aria-label="Unidad del empaque">
+                    @for (u of units(); track u.id) { <option [value]="u.code">{{ u.name }}</option> }
+                  </select>
+                  <span class="text-muted">de</span>
+                  <input type="number" min="2" step="1" class="field w-20 text-right text-sm" [ngModel]="r.perPackage"
+                         (ngModelChange)="setPack(r, $event)" aria-label="Unidades que trae el empaque" />
+                  <span class="text-xs text-muted">· costo por unidad {{ cop(r.cost) }} ({{ cop(r.packageCost) }} el empaque)</span>
+                }
+              </div>
+            }
             <p class="text-xs text-muted mt-2">Factura: {{ r.description }} · {{ r.quantity }}
               @if (r.supplierCode) { · {{ r.supplierCode }} }</p>
 
@@ -189,7 +208,7 @@ export class InvoiceNewProductsComponent implements OnInit {
         this.scales.set(d.scales.filter((s) => s.active));
         this.pricesIncludeTax = d.settings.pricesIncludeTax;
         this.rows.set(toRows(this.lines(), { taxes: d.taxes, scales: d.scales, margin: this.margin,
-          pricesIncludeTax: this.pricesIncludeTax, variants: this.variants() }));
+          pricesIncludeTax: this.pricesIncludeTax, variants: this.variants(), units: this.units() }));
         this.loading.set(false);
       },
       error: () => this.closed.emit(),
@@ -203,13 +222,30 @@ export class InvoiceNewProductsComponent implements OnInit {
   /** Recalcula los precios con el margen nuevo (sobre lo que no se haya cambiado a mano también: es una ayuda). */
   reprice(): void {
     const fresh = toRows(this.lines(), { taxes: this.taxes(), scales: this.scales(), margin: this.margin,
-      pricesIncludeTax: this.pricesIncludeTax, variants: this.variants() });
+      pricesIncludeTax: this.pricesIncludeTax, variants: this.variants(), units: this.units() });
     this.rows().forEach((r) => {
       const f = fresh.find((x) => x.lineNo === r.lineNo);
       if (f && r.cost === f.cost && r.taxCode === f.taxCode) {
         r.price = f.price;
       }
     });
+    this.touch();
+  }
+
+  protected togglePack(r: NewProductRow, on: boolean): void {
+    const line = this.lines().find((l) => l.lineNo === r.lineNo);
+    setPackaged(r, on ? line?.unitsPerPackage ?? 0 : null);
+    this.repriceRow(r);
+  }
+
+  protected setPack(r: NewProductRow, value: number | null): void {
+    setPackaged(r, Number(value) || 0);
+    this.repriceRow(r);
+  }
+
+  private repriceRow(r: NewProductRow): void {
+    const rate = this.taxes().find((t) => t.code === r.taxCode)?.rate ?? 0;
+    r.price = r.cost > 0 ? priceFor(r.cost, this.margin, rate, this.pricesIncludeTax) : r.price;
     this.touch();
   }
 

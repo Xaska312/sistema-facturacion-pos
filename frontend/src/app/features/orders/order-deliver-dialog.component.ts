@@ -4,7 +4,9 @@ import {
   CREDIT_METHOD_CODE,
   CreditAccount,
   DEPOSIT_METHOD_CODE,
+  DeliveryRoute,
   Order,
+  OrderDeliverQuantity,
   OrderDelivery,
   OrderItem,
   PaymentMethod,
@@ -13,14 +15,17 @@ import {
 import { CashApi } from '../../core/api/cash.api';
 import { CreditApi } from '../../core/api/credit.api';
 import { OrdersApi } from '../../core/api/orders.api';
-import { newIdempotencyKey } from '../../core/api/sales.api';
+import { RoutesApi } from '../../core/api/routes.api';
+import { SalesApi, newIdempotencyKey } from '../../core/api/sales.api';
+import { FormsModule } from '@angular/forms';
+import { formatQuantity } from '../../shared/money';
 import { AuthService } from '../../core/auth/auth.service';
 import { FormDialogComponent } from '../../shared/forms/form-dialog.component';
 import { formatCop } from '../../shared/money';
 import { PaymentLinesComponent } from '../pos/payment-lines.component';
 import { newPaymentLine, paymentLinesProblem, toPaymentRequests } from '../pos/payment-lines';
 import { PaymentDraft } from '../pos/sale-math';
-import { deliveryAmounts, sizeText } from './order-text';
+import { deliveryAmounts, partialLineTotal, sizeText } from './order-text';
 import { WithholdingBoxComponent } from '../finance/withholding-box.component';
 import {
   NO_WITHHOLDING,
@@ -38,14 +43,16 @@ import {
  */
 @Component({
   selector: 'app-order-deliver-dialog',
-  imports: [FormDialogComponent, PaymentLinesComponent, WithholdingBoxComponent],
+  imports: [FormsModule, FormDialogComponent, PaymentLinesComponent, WithholdingBoxComponent],
   template: `
     @if (order(); as o) {
       <app-form-dialog [(visible)]="visible" [header]="'Entregar pedido ' + o.number" width="34rem"
                        submitLabel="Entregar y registrar venta" submitIcon="pi pi-check-circle"
                        [invalidMessage]="problem()" [save]="saveRequest" [successMessage]="null"
-                       description="Se registra una venta con lo que entregas, en tu caja abierta. El inventario baja ahora."
-                       (saved)="delivered.emit($any($event))">
+                       [description]="routeId()
+                         ? 'Marca lo que recibió el cliente y cómo pagó. Se registra una venta en tu caja abierta y el inventario baja ahora. Lo que no recibió sigue pendiente en el pedido.'
+                         : 'Se registra una venta con lo que entregas, en tu caja abierta. El inventario baja ahora.'"
+                       (saved)="done($event)">
         <fieldset class="flex flex-col gap-1">
           <legend class="text-sm font-medium mb-1">Qué entregas</legend>
           @for (item of pending(); track item.id) {
@@ -56,8 +63,18 @@ import {
                 {{ item.productName }}{{ item.description ? ' · ' + item.description : '' }}
                 <span class="block text-xs text-muted">{{ size(item) }}</span>
               </span>
-              <span class="tabular-nums">{{ cop(item.total) }}</span>
+              <span class="tabular-nums">{{ cop(lineValue(item)) }}</span>
             </label>
+            <!-- Ruta de entrega (decisión 401): el cliente recibió menos de lo pedido; el resto sigue pendiente. -->
+            @if (routeId() && chosen().has(item.id) && item.width === null && item.quantity > 0) {
+              <label class="flex items-center gap-2 text-sm pl-9 -mt-0.5 mb-1">
+                <span>Recibió</span>
+                <input type="number" class="border rounded px-2 min-h-9 w-24 tabular-nums" min="0" [max]="item.quantity"
+                       [step]="1" [ngModel]="received(item)" (ngModelChange)="setReceived(item, $event)"
+                       [attr.aria-label]="'Cantidad que recibió de ' + item.productName" />
+                <span class="text-muted">de {{ qty(item.quantity) }} {{ item.unitCode }}</span>
+              </label>
+            }
           }
         </fieldset>
 
@@ -94,9 +111,20 @@ export class OrderDeliverDialogComponent {
   private readonly creditApi = inject(CreditApi);
   private readonly auth = inject(AuthService);
 
+  private readonly routes = inject(RoutesApi);
+  private readonly salesApi = inject(SalesApi);
+
   readonly visible = model(false);
   readonly order = input<Order | null>(null);
+  /** Entrega de una parada de una ruta (decisión 401): se registra por la ruta y se puede entregar menos cantidad. */
+  readonly routeId = input<string | null>(null);
   readonly delivered = output<OrderDelivery>();
+  readonly routeDelivered = output<DeliveryRoute>();
+  /** Cuánto recibió de cada línea cuando fue menos de lo pedido. */
+  protected readonly partial = signal<ReadonlyMap<string, number>>(new Map());
+  private pricesIncludeTax = true;
+  private configRequested = false;
+  protected readonly qty = formatQuantity;
 
   protected readonly pending = signal<OrderItem[]>([]);
   protected readonly chosen = signal<ReadonlySet<string>>(new Set());
@@ -138,6 +166,14 @@ export class OrderDeliverDialogComponent {
     const pending = order.items.filter((i) => !i.delivered);
     this.pending.set(pending);
     this.chosen.set(new Set(pending.map((i) => i.id)));
+    this.partial.set(new Map());
+    if (!this.configRequested) {
+      this.configRequested = true;
+      this.salesApi.config().subscribe({
+        next: (c) => (this.pricesIncludeTax = c.pricesIncludeTax),
+        error: () => (this.configRequested = false),
+      });
+    }
     this.idempotencyKey = newIdempotencyKey('entrega');
     this.withholdingBox()?.reset();
     this.withheld.set(NO_WITHHOLDING);
@@ -202,7 +238,50 @@ export class OrderDeliverDialogComponent {
   }
 
   private amountsFor(order: Order) {
-    return deliveryAmounts(order, this.chosen());
+    return deliveryAmounts(order, this.chosen(), this.partialTotals());
+  }
+
+  /** Valor de lo que recibió de cada línea con menos cantidad. */
+  private partialTotals(): Map<string, number> {
+    const totals = new Map<string, number>();
+    for (const item of this.pending()) {
+      const q = this.partial().get(item.id);
+      if (q !== undefined && q > 0 && q < item.quantity) {
+        totals.set(item.id, partialLineTotal(item, q, this.pricesIncludeTax));
+      }
+    }
+    return totals;
+  }
+
+  protected received(item: OrderItem): number {
+    return this.partial().get(item.id) ?? item.quantity;
+  }
+
+  protected setReceived(item: OrderItem, value: number | string | null): void {
+    const q = Number(value);
+    const next = new Map(this.partial());
+    if (value === null || value === '' || !Number.isFinite(q) || q >= item.quantity) {
+      next.delete(item.id);
+    } else {
+      next.set(item.id, Math.max(0, q));
+    }
+    this.partial.set(next);
+    const lines = this.lines();
+    if (lines.length === 1) {
+      this.lines.set([{ ...lines[0], amount: this.toPay() || null }]);
+    }
+  }
+
+  protected lineValue(item: OrderItem): number {
+    return this.partialTotals().get(item.id) ?? item.total;
+  }
+
+  protected done(result: unknown): void {
+    if (this.routeId()) {
+      this.routeDelivered.emit(result as DeliveryRoute);
+    } else {
+      this.delivered.emit(result as OrderDelivery);
+    }
   }
 
   protected amounts() {
@@ -213,7 +292,13 @@ export class OrderDeliverDialogComponent {
   protected problem(): string | null {
     const a = this.amounts();
     if (this.chosen().size === 0) {
-      return 'Marca lo que vas a entregar.';
+      return this.routeId() ? 'Marca lo que recibió. Si no recibió nada, usa "No se entregó".' : 'Marca lo que vas a entregar.';
+    }
+    for (const item of this.pending()) {
+      const q = this.partial().get(item.id);
+      if (this.chosen().has(item.id) && q !== undefined && !(q > 0)) {
+        return `Si no recibió nada de ${item.productName}, desmárcalo.`;
+      }
     }
     if (a.leftover > 0) {
       return `Quedarían ${formatCop(a.leftover)} de anticipo sin aplicar. Revisa los precios del pedido o cancela lo `
@@ -233,7 +318,7 @@ export class OrderDeliverDialogComponent {
       : null;
   }
 
-  protected readonly saveRequest = (): Observable<OrderDelivery> => {
+  protected readonly saveRequest = (): Observable<OrderDelivery | DeliveryRoute> => {
     const order = this.order()!;
     const payments = this.amounts().remaining > 0 && this.toPay() > 0
       ? toPaymentRequests(this.lines(), this.payMethods()) : [];
@@ -242,6 +327,14 @@ export class OrderDeliverDialogComponent {
       payments.push(retention);
     }
     const itemIds = this.pending().filter((i) => this.chosen().has(i.id)).map((i) => i.id);
+    const routeId = this.routeId();
+    if (routeId) {
+      const quantities: OrderDeliverQuantity[] = [...this.partialTotals().keys()]
+        .filter((id) => this.chosen().has(id))
+        .map((id) => ({ itemId: id, quantity: this.partial().get(id)! }));
+      return this.routes.deliver(routeId, order.id, itemIds, payments, quantities, this.idempotencyKey)
+        .pipe(tap(() => (this.idempotencyKey = newIdempotencyKey('entrega'))));
+    }
     return this.api.deliver(order.id, itemIds, payments, this.idempotencyKey)
       .pipe(tap(() => (this.idempotencyKey = newIdempotencyKey('entrega'))));
   };

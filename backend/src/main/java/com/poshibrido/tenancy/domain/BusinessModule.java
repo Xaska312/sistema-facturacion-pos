@@ -39,7 +39,12 @@ public enum BusinessModule {
      * Medicamentos (Fase 13-1, decisión 279): ficha del medicamento en cada producto (registro INVIMA, CUM, principio
      * activo, condición de venta) y búsqueda en el catálogo CUM compartido. Prendido en Farmacia.
      */
-    MEDICINES("pharmacy:dispense", "pharmacy:records", "pharmacy:quality");
+    MEDICINES("pharmacy:dispense", "pharmacy:records", "pharmacy:quality"),
+    /**
+     * Rutas de entrega (decisión 401): agrupar pedidos por repartidor y zona, hoja de ruta y cierre de ruta. Usa los
+     * permisos de Pedidos; sin permisos propios, su autoridad {@code module:routes} prende las pantallas. Necesita Pedidos.
+     */
+    ROUTES;
 
     private static final String AUTHORITY_PREFIX = "module:";
 
@@ -59,9 +64,13 @@ public enum BusinessModule {
         return AUTHORITY_PREFIX + name().toLowerCase(Locale.ROOT);
     }
 
-    /** Módulo que este necesita encendido, si necesita alguno (Cocina se alimenta de las cuentas de Mesas). */
+    /** Módulo que este necesita encendido, si necesita alguno (Cocina se alimenta de las cuentas de Mesas; Rutas reparte pedidos). */
     public Optional<BusinessModule> requires() {
-        return this == KITCHEN ? Optional.of(TABLES) : Optional.empty();
+        return switch (this) {
+            case KITCHEN -> Optional.of(TABLES);
+            case ROUTES -> Optional.of(ORDERS);
+            default -> Optional.empty();
+        };
     }
 
     /** Primer módulo encendido al que le falta el que necesita, si hay alguno. */

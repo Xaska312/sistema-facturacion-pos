@@ -9,6 +9,7 @@ import static com.poshibrido.tenancy.domain.BusinessModule.MEDICINES;
 import static com.poshibrido.tenancy.domain.BusinessModule.MODIFIERS;
 import static com.poshibrido.tenancy.domain.BusinessModule.ORDERS;
 import static com.poshibrido.tenancy.domain.BusinessModule.QUOTES;
+import static com.poshibrido.tenancy.domain.BusinessModule.ROUTES;
 import static com.poshibrido.tenancy.domain.BusinessModule.SCALE;
 import static com.poshibrido.tenancy.domain.BusinessModule.TABLES;
 import static com.poshibrido.tenancy.domain.BusinessModule.VARIANTS;
@@ -31,7 +32,12 @@ public enum BusinessType {
      */
     RESTAURANT(true, EnumSet.of(ORDERS, MODIFIERS, TABLES, KITCHEN)),
     /** Servicios (taller, impresiones, instalaciones…). */
-    SERVICES(true, EnumSet.of(CREDIT, ORDERS, QUOTES));
+    SERVICES(true, EnumSet.of(CREDIT, ORDERS, QUOTES)),
+    /**
+     * Distribuidora (decisión 401): vende al detal en el mostrador y por mayor con pedidos que salen en rutas de entrega.
+     * Pedidos, rutas, fiados y cotizaciones; la lista de precios Mayorista se asigna a cada cliente.
+     */
+    DISTRIBUTOR(true, EnumSet.of(CREDIT, ORDERS, QUOTES, ROUTES));
 
     private final boolean open;
     private final Set<BusinessModule> defaultModules;

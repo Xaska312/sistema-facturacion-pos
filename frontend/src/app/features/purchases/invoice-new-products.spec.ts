@@ -1,6 +1,6 @@
 import { SizeScale, Tax } from '../../core/api/api.models';
 import { InvoiceDraftLine } from '../../core/api/purchases.api';
-import { rowProblem, scaleFor, sizesNotice, skuFor, taxFor, toItems, toRows } from './invoice-new-products';
+import { rowProblem, scaleFor, setPackaged, sizesNotice, skuFor, taxFor, toItems, toRows } from './invoice-new-products';
 
 const taxes: Tax[] = [
   { id: 't1', code: 'IVA19', name: 'IVA 19 %', type: 'IVA', rate: 19, active: true },
@@ -66,5 +66,26 @@ describe('invoice-new-products (decisión 301)', () => {
     const taken = new Set<string>(['CAMSPO-01']);
     expect(skuFor('Camiseta sport', null, taken)).toBe('CAMSPO-02');
     expect(taxFor(0, taxes)).toBe('EXENTO');
+  });
+
+  it('paca ×12 que se vende por unidad (decisión 403): costo por unidad y presentación al crear', () => {
+    const units = [{ id: 'u', code: 'UND', name: 'Unidad' }, { id: 'p', code: 'PAQ', name: 'Paquete' },
+      { id: 'k', code: 'PACA', name: 'Paca' }];
+    const [row] = toRows([line({ description: 'GASEOSA 400ML PACA X12', unitCode: 'PK', packageUnit: true,
+      unitsPerPackage: 12, unitCost: 24000, taxRate: 0, color: null, quantity: 3 })], { ...ctx, units });
+    expect(row.perPackage).toBe(12);
+    expect(row.unitCode).toBe('UND');
+    expect(row.packageUnitCode).toBe('PACA');
+    expect(row.cost).toBe(2000);
+    expect(rowProblem(row, scales)).toBeNull();
+    const [item] = toItems([row], scales);
+    expect(item.packageUnitCode).toBe('PACA');
+    expect(item.packageFactor).toBe(12);
+    // Apagarlo deja el producto como llega, con el costo de la factura.
+    setPackaged(row, null);
+    expect(row.cost).toBe(24000);
+    expect(toItems([row], scales)[0].packageFactor).toBeUndefined();
+    setPackaged(row, 0);
+    expect(rowProblem(row, scales)).toBe('Escribe cuántas unidades trae el empaque.');
   });
 });

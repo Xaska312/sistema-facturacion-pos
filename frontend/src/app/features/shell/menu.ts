@@ -29,6 +29,9 @@ export const MENU: MenuItem[] = [
   { label: 'Ventas', route: '/app/ventas', icon: 'pi pi-receipt', glyph: 'sales', permission: 'sales:read', section: 'Ventas' },
   { label: 'Fiados', route: '/app/fiados', icon: 'pi pi-book', glyph: 'credit', permission: 'credit:read', section: 'Ventas' },
   { label: 'Pedidos', route: '/app/pedidos', icon: 'pi pi-calendar', glyph: 'orders', permission: 'orders:read', section: 'Ventas' },
+  // Rutas de entrega (decisión 401): usa los permisos de Pedidos y solo sale con el módulo Rutas.
+  { label: 'Rutas', route: '/app/rutas', icon: 'pi pi-map-marker', glyph: 'routes', permission: 'orders:read',
+    module: 'module:routes', section: 'Ventas' },
   { label: 'Cotizaciones', route: '/app/cotizaciones', icon: 'pi pi-file-edit', glyph: 'quotes', permission: 'quotes:read', section: 'Ventas' },
   { label: 'Historial de caja', route: '/app/caja/historial', icon: 'pi pi-history', glyph: 'cash-history', permission: 'cash:read', section: 'Ventas' },
   { label: 'Reportes', route: '/app/reportes', icon: 'pi pi-chart-bar', glyph: 'reports', permission: 'reports:read', section: 'Reportes' },
@@ -110,6 +113,8 @@ export const DOCK_BY_TYPE: Readonly<Record<BusinessType, readonly string[]>> = {
   SERVICES: ['/app', '/pos', '/app/caja', '/app/ventas', '/app/cotizaciones', '/app/pedidos', '/app/clientes'],
   RESTAURANT: ['/app', '/pos', '/app/mesas', '/app/cocina', '/app/comandas', '/app/caja', '/app/ventas'],
   PHARMACY: ['/app', '/pos', '/app/caja', '/app/ventas', '/app/productos', '/app/inventario', '/app/clientes'],
+  // Distribuidora (decisión 401): lo de todos los días, nada más. Vender, Pedidos, Rutas e Inventario primero.
+  DISTRIBUTOR: ['/app', '/pos', '/app/pedidos', '/app/rutas', '/app/inventario', '/app/caja', '/app/clientes'],
 };
 
 export function dockItems(visible: readonly MenuItem[], type: BusinessType = 'RETAIL'): MenuItem[] {

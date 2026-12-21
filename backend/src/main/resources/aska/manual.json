@@ -118,9 +118,11 @@
    "Si no tienes el código, escribe el nombre en el mismo campo (por ejemplo \"arroz\"): la lista muestra solo lo que coincide. Toca el producto, o pulsa Enter si hay uno solo.",
    "Para varias unidades escribe la cantidad, un asterisco y el código: 3*7701234567890.",
    "En el celular toca el campo grande \"Buscar producto por nombre o código\" que está arriba.",
-   "También puedes tocar \"Todas las categorías\": salen todas en orden, eliges una y tocas el producto. El botón queda con el nombre de la categoría elegida."
+   "También puedes tocar \"Todas las categorías\": salen todas en orden, eliges una y tocas el producto. El botón queda con el nombre de la categoría elegida. Si prefieres la fila de categorías que se desliza de lado, cámbialo en Ajustes → Ventas e impuestos → \"Categorías en Vender y Mesas\".",
+   "Si el producto se vende en varias presentaciones (por ejemplo cerveza por unidad o por canasta de 30), al tocarlo o buscarlo por nombre sale \"¿Cómo lo vendes?\": elige la unidad o la canasta y entra con su precio. El inventario descuenta las unidades que trae."
   ],
   "tips": [
+   "Las presentaciones se crean en Productos → el producto → \"Más opciones\" → Presentaciones (cuántas unidades trae y su precio). Si a la canasta le pones su propio código de barras (en \"Identifica\" elige la canasta), al escanearlo entra directo como canasta.",
    "Cambia la cantidad de una línea con − y +. Tócala para escribir la cantidad o, si tu rol lo permite, un descuento en porcentaje (el máximo se define en Ajustes).",
    "Si quitas una línea por error, toca \"Deshacer\".",
    "Con la estrella dejas un producto en Favoritos para encontrarlo rápido.",
@@ -279,7 +281,7 @@
    "Con \"Imprimir comprobante\" (tiquete), \"Descargar PDF\" (hoja carta con tu logo, para enviarla) o \"Enviar por WhatsApp\" le das al cliente el detalle del pedido, lo abonado y lo que falta."
   ],
   "tips": [
-   "Para distribuidores: registra cada tienda como cliente con cupo de fiado, toma su pedido sin anticipo y al entregar fía lo que no te paguen; lo cobras después en Fiados con \"Abonar\".",
+   "Para distribuidores: registra cada tienda como cliente con cupo de fiado y la lista Mayorista, toma su pedido sin anticipo y despáchalo en una ruta de entrega (ver \"Rutas de entrega\"); lo que no te paguen queda fiado y lo cobras después en Fiados con \"Abonar\".",
    "Si no tienes el producto en el catálogo, crea uno genérico (por ejemplo \"Mesón en granito\" en M2 o \"Torta por encargo\" en unidades) con precio libre.",
    "El pedido no mueve inventario ni ingresos: eso pasa al entregarlo. El anticipo sí entra a la caja el día que lo recibes y en el cierre sale como \"Anticipos de pedidos\".",
    "En Reportes → Resumen, \"Pedidos del periodo\" muestra los pedidos que tomaste y los anticipos que recibiste en esas fechas, aunque la venta quede para el día de la entrega. Así el mes no se ve vacío si entregas el siguiente.",
@@ -291,6 +293,29 @@
    "Cancelar un pedido devuelve el anticipo que no se ha aplicado (en efectivo sale de tu caja). Solo el dueño o un administrador cancelan."
   ],
   "who": "Propietario, Administrador, Cajero y Vendedor crean, cobran anticipos y entregan; el Contador solo consulta."
+ },
+ {
+  "id": "rutas",
+  "chapter": "Vender",
+  "title": "Rutas de entrega (distribuidoras)",
+  "summary": "Para distribuidoras que venden al detal en el mostrador y por mayor con pedidos que salen en un carro o una moto: qué pedidos lleva cada repartidor, cuánto debe cobrar y, cuando vuelve, qué se entregó, cómo le pagaron y qué regresó.",
+  "steps": [
+   "Prende el módulo \"Rutas de entrega\" en Ajustes (o elige el tipo de negocio Distribuidora, que lo trae prendido). Necesita Pedidos.",
+   "Durante el día toma los pedidos de las tiendas en Pedidos, con la dirección. Si el cliente tiene la lista de precios Mayorista, el pedido toma ese precio solo.",
+   "Cuando el carro va a salir, ve a Rutas y toca \"Nueva ruta\": escribe quién reparte, su celular y la zona, y marca los pedidos que lleva. Después puedes cambiar el orden con las flechas, agregar o sacar pedidos.",
+   "Toca \"Imprimir hoja de ruta\" o \"Mandar por WhatsApp\": el repartidor recibe cada parada con el cliente, la dirección, el teléfono, lo que lleva y cuánto debe cobrar.",
+   "Cuando vuelve, con tu caja abierta, marca cada parada. \"Entregado\": marca lo que recibió (si recibió menos, cambia la cantidad en \"Recibió\") y cómo pagó: efectivo, transferencia, fiado o una mezcla. Se registra la venta y el inventario baja.",
+   "Si no lo recibió, toca \"No se entregó\" y elige el motivo. El pedido sigue pendiente y no sale nada del inventario.",
+   "Toca \"Cerrar ruta\". Te dice cuánto efectivo debe entregarte el repartidor; lo que no se entregó vuelve a quedar listo para otra ruta."
+  ],
+  "tips": [
+   "El inventario solo baja con lo que el cliente recibió. Lo que regresa en el carro nunca salió del sistema, así que no hay que devolverlo a mano.",
+   "Si una tienda recibe una parte, lo que falta queda pendiente en su pedido. Si ya no lo quiere, edita el pedido y quítalo.",
+   "Las ventas de la ruta quedan en la caja de quien las registra al cerrar, como cualquier venta: el efectivo que trae el repartidor entra ahí.",
+   "Para vender por mayor en el mostrador, asigna la lista Mayorista al cliente (en Clientes) o crea un cliente \"Mostrador por mayor\" con esa lista y elígelo en Vender.",
+   "En Pedidos, los que van en una ruta abierta salen como \"En ruta\" con el número de la ruta."
+  ],
+  "who": "Propietario, Administrador, Cajero y Vendedor arman rutas y registran las entregas (registrar una entrega pide también poder vender); el Contador solo consulta."
  },
  {
   "id": "cotizaciones",
@@ -463,8 +488,9 @@
    "En la cuenta pide los productos y toca \"Enviar a cocina\": quedan en la cuenta y sale la comanda.",
    "Cada línea dice en qué comanda salió (Cocina #12). Si algo quedó sin enviar, arriba aparece \"Enviar ahora\".",
    "En el computador que tiene la impresora entra a Comandas y marca, en \"Impresora de este equipo\", las estaciones que imprime (Cocina, Bar). Mientras XASKA esté abierto ahí, imprime solo cada comanda nueva.",
-   "Para que Chrome imprima sin preguntar, crea un acceso directo a Chrome y agrega al final del destino --kiosk-printing (por ejemplo: \"chrome.exe\" --kiosk-printing https://app.xaska.co). Elige la impresora térmica como predeterminada en Windows.",
-   "Para volver a sacar una comanda toca \"Reimprimir\" en Comandas o en la cuenta."
+   "Con XASKA Impresora instalado (Ajustes → Impresora de este equipo) la comanda sale directo a la térmica, sin la ventana de Windows. Sin él, para que Chrome imprima sin preguntar, crea un acceso directo a Chrome y agrega al final del destino --kiosk-printing (por ejemplo: \"chrome.exe\" --kiosk-printing https://app.xaska.co). Elige la impresora térmica como predeterminada en Windows.",
+   "Para volver a sacar una comanda toca \"Reimprimir\" en Comandas o en la cuenta.",
+   "En la hora pico, si la impresión te estorba, apaga \"Imprimir comandas solas\" en Comandas o en la pantalla de Cocina: no sale nada solo ni se abre la ventana de Windows, y las comandas quedan \"Sin imprimir\" para sacarlas cuando quieras. Al prenderlo otra vez no salen de golpe las acumuladas."
   ],
   "tips": [
    "El término de la carne (y cualquier opción obligatoria de una sola elección, como el tamaño) sale destacado en negro para que la cocina no lo pase por alto.",
@@ -801,7 +827,8 @@
    "Revisa cada producto. XASKA los encuentra por lo que aprendió de ese proveedor, por el código de barras o por un nombre parecido. Lo que dice \"Se eligió por el nombre\" confírmalo o cámbialo.",
    "En \"Sin producto en XASKA\" elige a qué producto corresponde cada línea (\"¿Es…?\" o \"Buscar otro\") o márcala como \"No lo recibo\". Para crear todos los que faltan de una vez toca \"Crear los que faltan\": revisa nombre, SKU y precio (sale con tu margen) y toca \"Crear\"; quedan en la recepción con lo que llegó.",
    "Ropa y calzado: marca \"Tiene tallas\", elige la escala y pon cuántos llegaron de cada talla. Si la factura trae la curva (35×1, 36×2…), Aska ya la llena. Si la referencia ya existe, solo se agregan las tallas nuevas.",
-   "Revisa la presentación si la factura viene por caja, anota lote y vencimiento si faltan, rechaza lo que llegó mal y termina como siempre con la revisión técnica y el pago."
+   "Revisa la presentación si la factura viene por caja, anota lote y vencimiento si faltan, rechaza lo que llegó mal y termina como siempre con la revisión técnica y el pago.",
+   "Lo que compras en paca o caja y vendes por unidad: si la factura dice cuántas trae (PACA X12) y el producto ya tiene esa presentación, se elige sola. Si no la tiene, toca \"Crear presentación ×12\": entran 12 unidades por cada paca y el costo por unidad sale de dividir. En \"Crear los que faltan\" marca \"Se compra en empaque y se vende por unidad\" y el producto queda por unidad con su paca."
   ],
   "tips": [
    "La próxima factura de ese proveedor sale casi sola: XASKA recuerda su código para cada producto.",
@@ -1474,12 +1501,14 @@
    "Permitir vender sin existencias: útil si aún no tienes el inventario exacto.",
    "Los precios incluyen impuestos: márcalo si el precio de venta que escribes ya trae el IVA.",
    "Encabezado de los documentos: lo que sale debajo del nombre del negocio en tiquetes, pedidos, cotizaciones e informes de caja. Escribe un dato por renglón y en el orden que quieras (por ejemplo NIT, dirección y celular). Si lo dejas vacío, sale la dirección y el teléfono de la sede.",
+   "Categorías en Vender y Mesas: con \"Botón Todas las categorías\" (lo normal) se abren todas en orden con un botón; con \"Fila de categorías\" salen en una fila que se desliza de lado, como antes.",
    "Pie del recibo: el texto que sale al final de cada tiquete.",
    "Enviarme el resumen de cada cierre de caja: llega al correo del dueño cada vez que se cierra una caja.",
    "El día del negocio empieza a las: para bares y negocios que cierran de madrugada. Con 6:00 a. m., lo vendido hasta esa hora cuenta en el día anterior en Reportes, Inicio y Aska. La caja no cambia: se cierra por turno.",
-   "Marca: sube tu logo (sale en el encabezado y en el tiquete) y elige el color de la app entre los de la paleta; toca un color para verlo antes de guardarlo."
+   "Marca: sube tu logo (sale en el encabezado y en el tiquete) y elige el color de la app entre los de la paleta; toca un color para verlo antes de guardarlo.",
+   "Nombre y razón social: si cambiaste de razón social o de nombre, cámbialos arriba en Ajustes. El nombre comercial sale en tiquetes, cotizaciones, pedidos y correos. Solo el dueño los cambia y se puede una vez cada 30 días; si es urgente, escríbenos."
   ],
-  "who": "Para cambiarlos: Propietario y Administrador."
+  "who": "Para cambiarlos: Propietario y Administrador (el nombre y la razón social, solo el dueño)."
  },
  {
   "id": "planes",

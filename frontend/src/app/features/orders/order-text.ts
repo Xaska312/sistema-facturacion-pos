@@ -1,4 +1,4 @@
-import { Order, OrderPaymentType, OrderStatus } from '../../core/api/api.models';
+import { Order, OrderItem, OrderPaymentType, OrderStatus } from '../../core/api/api.models';
 import { StatusKey } from '../../shared/status';
 import { formatCop, formatQuantity } from '../../shared/money';
 import { lineAmounts, pesos, quantity4 } from '../pos/sale-math';
@@ -13,14 +13,18 @@ export const PAYMENT_LABEL: Record<OrderPaymentType, string> = {
   APPLIED_VOID: 'Entrega anulada',
 };
 
-/** Insignia del pedido: abierto y vencido se pinta como atrasado. */
-export function orderBadge(order: { status: OrderStatus; overdue: boolean }): { key: StatusKey; label: string } {
+/** Insignia del pedido: abierto y vencido se pinta como atrasado; abierto en una ruta, "En ruta" (decisión 401). */
+export function orderBadge(order: { status: OrderStatus; overdue: boolean; routeNumber?: string | null }):
+  { key: StatusKey; label: string } {
   switch (order.status) {
     case 'DELIVERED':
       return { key: 'completed', label: 'Entregado' };
     case 'CANCELLED':
       return { key: 'voided', label: 'Cancelado' };
     default:
+      if (order.routeNumber) {
+        return { key: 'open', label: 'En ruta' };
+      }
       return order.overdue ? { key: 'expired', label: 'Atrasado' } : { key: 'pending', label: 'Por entregar' };
   }
 }
@@ -103,6 +107,8 @@ export interface DraftItem {
   length: number | null;
   quantity: number | null;
   unitPrice: number | null;
+  /** Precio que se puso solo (el del producto o el de la lista del cliente); si el precio es otro, lo cambió alguien. */
+  autoPrice?: number | null;
 }
 
 /** Medidas a 3 decimales, como las guarda el servidor. */
@@ -167,15 +173,26 @@ export function sizeText(item: { width: number | null; length: number | null; qu
 // ---------------------------------------------------------------- entrega
 
 /** Lo que se cobra al entregar: el anticipo disponible cubre primero y el resto lo paga el cliente. */
-export function deliveryAmounts(order: Pick<Order, 'depositAvailable' | 'items'>, itemIds: ReadonlySet<string>):
+export function deliveryAmounts(order: Pick<Order, 'depositAvailable' | 'items'>, itemIds: ReadonlySet<string>,
+                                partial: ReadonlyMap<string, number> = new Map()):
   { total: number; applied: number; remaining: number; leftover: number; completes: boolean } {
   const pending = order.items.filter((i) => !i.delivered);
   const chosen = pending.filter((i) => itemIds.has(i.id));
-  const total = chosen.reduce((sum, i) => sum + i.total, 0);
+  const total = chosen.reduce((sum, i) => sum + (partial.get(i.id) ?? i.total), 0);
   const available = Math.max(0, order.depositAvailable);
   const applied = Math.min(available, total);
-  const completes = chosen.length > 0 && chosen.length === pending.length;
+  const completes = chosen.length > 0 && chosen.length === pending.length && !chosen.some((i) => partial.has(i.id));
   return { total, applied, remaining: pesos(total - applied), leftover: completes ? available - applied : 0, completes };
+}
+
+/**
+ * Valor de una parte de la línea (ruta de entrega, decisión 401), como lo calcula el servidor: con precios con IVA es
+ * precio × cantidad; si no, se suma el IVA de la línea (su tarifa sale de la base y el IVA de lo pendiente).
+ */
+export function partialLineTotal(item: Pick<OrderItem, 'unitPrice' | 'taxBase' | 'iva'>, quantity: number,
+                                 pricesIncludeTax: boolean): number {
+  const rate = item.taxBase && item.iva ? Math.round((item.iva / item.taxBase) * 100) : 0;
+  return lineAmounts(item.unitPrice, quantity4(quantity), 0, rate, pricesIncludeTax).total;
 }
 
 // ---------------------------------------------------------------- comprobante por WhatsApp

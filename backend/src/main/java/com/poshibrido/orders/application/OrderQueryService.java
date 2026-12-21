@@ -51,6 +51,13 @@ public class OrderQueryService {
             coalesce((SELECT sum(x.amount) FROM order_payments x
                       WHERE x.order_id = o.id AND x.type IN ('DEPOSIT', 'REFUND')), 0) AS deposited""";
 
+    /** La ruta abierta en que va el pedido (decisión 401): id y número, o nulos. */
+    private static final String OPEN_ROUTE = """
+            (SELECT r.id FROM route_stops rs JOIN delivery_routes r ON r.id = rs.route_id
+             WHERE rs.order_id = o.id AND r.status = 'OPEN' LIMIT 1) AS route_id,
+            (SELECT r.prefix || '-' || r.number FROM route_stops rs JOIN delivery_routes r ON r.id = rs.route_id
+             WHERE rs.order_id = o.id AND r.status = 'OPEN' LIMIT 1) AS route_number""";
+
     private final MemberDirectory members;
     private final BusinessSettingsApi settings;
     private final OrderTaxes taxes;
@@ -84,13 +91,13 @@ public class OrderQueryService {
                        (SELECT count(*) FROM order_items i WHERE i.order_id = o.id) AS item_count,
                        (SELECT count(*) FROM order_items i WHERE i.order_id = o.id AND i.sale_id IS NOT NULL)
                            AS delivered_count,
-                       o.created_at
+                       o.created_at, %s
                 FROM orders o JOIN parties p ON p.id = o.customer_id
                 WHERE %s
                 ORDER BY CASE WHEN o.status = 'OPEN' THEN 0 ELSE 1 END,
                          CASE WHEN o.status = 'OPEN' THEN o.due_date END, o.created_at DESC, o.id
                 LIMIT :size OFFSET :offset
-                """.formatted(CUSTOMER_NAME, AMOUNTS, where));
+                """.formatted(CUSTOMER_NAME, AMOUNTS, OPEN_ROUTE, where));
         bindList(query, f, search);
         query.setParameter("size", safeSize);
         query.setParameter("offset", (long) safePage * safeSize);
@@ -105,7 +112,7 @@ public class OrderQueryService {
             rows.add(new OrderRow(Rows.uuid(r[0]), Rows.str(r[1]), status, Rows.uuid(r[3]), Rows.str(r[4]), due,
                     status == OrderStatus.OPEN && due.isBefore(today), Rows.decimal(r[6]), Rows.decimal(r[9]),
                     status == OrderStatus.OPEN ? pending.subtract(available) : BigDecimal.ZERO, Rows.lng(r[10]),
-                    Rows.lng(r[11]), Rows.instant(r[12])));
+                    Rows.lng(r[11]), Rows.instant(r[12]), Rows.uuid(r[13]), Rows.str(r[14])));
         }
         int pages = (int) Math.ceil(total / (double) safeSize);
         return new PageResponse<>(rows, safePage, safeSize, total, pages);
@@ -135,10 +142,11 @@ public class OrderQueryService {
         Query header = em.createNativeQuery("""
                 SELECT o.id, o.prefix || '-' || o.number, o.status, o.customer_id, %s,
                        p.document_type, p.document_number, p.verification_digit, p.phone, o.due_date, o.address,
-                       o.notes, o.total, o.created_by, o.created_at, o.delivered_at, o.cancelled_at, o.cancel_reason
+                       o.notes, o.total, o.created_by, o.created_at, o.delivered_at, o.cancelled_at, o.cancel_reason,
+                       %s
                 FROM orders o JOIN parties p ON p.id = o.customer_id
                 WHERE o.id = :id
-                """.formatted(CUSTOMER_NAME));
+                """.formatted(CUSTOMER_NAME, OPEN_ROUTE));
         header.setParameter("id", orderId);
         List<?> found = header.getResultList();
         if (found.isEmpty()) {
@@ -231,7 +239,7 @@ public class OrderQueryService {
                 status == OrderStatus.OPEN && due.isBefore(today()), Rows.str(h[10]), Rows.str(h[11]),
                 Rows.decimal(h[12]), delivered, pending, deposited, available, balanceDue,
                 names.get(Rows.uuid(h[13])), Rows.instant(h[14]), Rows.instant(h[15]), Rows.instant(h[16]),
-                Rows.str(h[17]), items, payments, pendingBase, pendingIva);
+                Rows.str(h[17]), items, payments, pendingBase, pendingIva, Rows.uuid(h[18]), Rows.str(h[19]));
     }
 
     private void bindList(Query query, Filter filter, String search) {

@@ -81,6 +81,9 @@
           "packageUnit": {
             "type": "boolean"
           },
+          "unitsPerPackage": {
+            "type": "integer"
+          },
           "unitCost": {
             "type": "number"
           },
@@ -123,6 +126,7 @@
           "quantity",
           "unit",
           "packageUnit",
+          "unitsPerPackage",
           "unitCost",
           "taxRate",
           "lotNumber",

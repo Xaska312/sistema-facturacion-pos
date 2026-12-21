@@ -5,6 +5,8 @@ import { KitchenApi, KitchenTicket } from '../../core/api/kitchen.api';
 import { AuthService } from '../../core/auth/auth.service';
 import { DiningEventsService } from '../../core/realtime/dining-events.service';
 import { loadReceiptWidth } from '../../shared/receipt/receipt-prefs';
+import { PrintAgentService } from '../../core/printing/print-agent.service';
+import { comandaBytes } from './comanda-escpos';
 import { printComandas } from './comanda-print';
 
 /**
@@ -17,6 +19,25 @@ import { printComandas } from './comanda-print';
 export interface PrinterConfig {
   branchId: string | null;
   stationIds: string[];
+  /**
+   * Imprimir solas las comandas que llegan (decisión 403). Apagado, el equipo sigue siendo la impresora de sus
+   * estaciones pero no saca nada solo: las comandas quedan "Sin imprimir" con su botón. Sin el dato, prendido.
+   */
+  auto?: boolean;
+  /** Al volver a prender: solo salen solas las enviadas desde entonces, no las que se acumularon (ISO). */
+  autoSince?: string | null;
+}
+
+/** Margen por si el reloj de este equipo va un poco adelantado frente al del servidor. */
+export const AUTO_SINCE_MARGIN_MS = 15_000;
+
+/** Las comandas que este equipo saca solo: ninguna si está apagado; si se volvió a prender, las enviadas desde entonces. */
+export function autoPrintable(config: PrinterConfig, tickets: readonly KitchenTicket[]): KitchenTicket[] {
+  if (config.auto === false) {
+    return [];
+  }
+  const since = config.autoSince ? Date.parse(config.autoSince) : NaN;
+  return Number.isNaN(since) ? [...tickets] : tickets.filter((t) => Date.parse(t.sentAt) >= since);
 }
 
 const KEY = 'pos.kitchenPrinter.';
@@ -33,7 +54,15 @@ export function loadPrinterConfig(tenantId: string | null): PrinterConfig | null
     }
     const parsed = JSON.parse(raw) as Partial<PrinterConfig>;
     const stationIds = Array.isArray(parsed.stationIds) ? parsed.stationIds.filter((s) => typeof s === 'string') : [];
-    return stationIds.length > 0 ? { branchId: typeof parsed.branchId === 'string' ? parsed.branchId : null, stationIds } : null;
+    if (stationIds.length === 0) {
+      return null;
+    }
+    return {
+      branchId: typeof parsed.branchId === 'string' ? parsed.branchId : null,
+      stationIds,
+      auto: parsed.auto !== false,
+      autoSince: typeof parsed.autoSince === 'string' ? parsed.autoSince : null,
+    };
   } catch {
     return null;
   }
@@ -59,6 +88,7 @@ export class KitchenPrinterService {
   private readonly api = inject(KitchenApi);
   private readonly auth = inject(AuthService);
   private readonly messages = inject(ToastService);
+  private readonly agent = inject(PrintAgentService);
 
   /** Configuración de este equipo para el negocio abierto (null: no imprime). */
   readonly config = signal<PrinterConfig | null>(null);
@@ -101,8 +131,47 @@ export class KitchenPrinterService {
   }
 
   configure(config: PrinterConfig | null): void {
-    savePrinterConfig(this.auth.tenantId(), config);
+    const current = loadPrinterConfig(this.auth.tenantId());
+    // Cambiar de estaciones no prende ni apaga la impresión sola.
+    const next = config && current && config.auto === undefined
+      ? { ...config, auto: current.auto, autoSince: current.autoSince } : config;
+    savePrinterConfig(this.auth.tenantId(), next);
     this.config.set(loadPrinterConfig(this.auth.tenantId()));
+  }
+
+  /**
+   * Prende o apaga la impresión sola de este equipo (decisión 403). Al prenderla no salen de golpe las que se
+   * acumularon mientras estaba apagada: esas se imprimen a mano desde Comandas.
+   */
+  setAuto(on: boolean): void {
+    const current = loadPrinterConfig(this.auth.tenantId());
+    if (!current) {
+      return;
+    }
+    const autoSince = on ? new Date(Date.now() - AUTO_SINCE_MARGIN_MS).toISOString() : current.autoSince ?? null;
+    savePrinterConfig(this.auth.tenantId(), { ...current, auto: on, autoSince });
+    this.config.set(loadPrinterConfig(this.auth.tenantId()));
+  }
+
+  /**
+   * Saca comandas por la impresora: directo a la térmica con XASKA Impresora si el plan y el equipo lo tienen (sin la
+   * ventana de Windows), y si no, con la impresión del navegador.
+   */
+  async output(tickets: readonly KitchenTicket[]): Promise<void> {
+    if (tickets.length === 0) {
+      return;
+    }
+    if (this.auth.hasPermission('plan:direct-print') && (await this.agent.ensure())) {
+      try {
+        const width = loadReceiptWidth();
+        await this.agent.print(comandaBytes(tickets, width, this.agent.prefs().plain),
+          tickets.length === 1 ? 'Comanda #' + tickets[0].number : 'Comandas');
+        return;
+      } catch {
+        // XASKA Impresora no respondió: sale por el navegador para no perder la comanda.
+      }
+    }
+    await printComandas(tickets, loadReceiptWidth());
   }
 
   private tick(): void {
@@ -112,9 +181,12 @@ export class KitchenPrinterService {
     if (this.busy || !config || !allowed || !this.auth.hasPermission('module:kitchen')) {
       return;
     }
+    if (config.auto === false) {
+      return;
+    }
     this.busy = true;
     this.api.tickets(config.branchId, config.stationIds, true).pipe(
-      concatMap((list) => this.claim(list)),
+      concatMap((list) => this.claim(autoPrintable(config, list))),
     ).subscribe({
       next: (claimed) => {
         if (claimed.length === 0) {
@@ -122,7 +194,7 @@ export class KitchenPrinterService {
           return;
         }
         this.lastPrinted.set(claimed[claimed.length - 1].number);
-        void printComandas(claimed, loadReceiptWidth()).then(() => (this.busy = false));
+        void this.output(claimed).then(() => (this.busy = false));
       },
       error: () => (this.busy = false),
     });
@@ -143,7 +215,7 @@ export class KitchenPrinterService {
   /** Reimprime a mano (queda en la auditoría si ya se había impreso). */
   printNow(ticketId: string): void {
     this.api.print(ticketId).subscribe({
-      next: (t) => void printComandas([t], loadReceiptWidth()),
+      next: (t) => void this.output([t]),
       error: () => this.messages.add({ severity: 'error', summary: 'No se pudo imprimir la comanda' }),
     });
   }

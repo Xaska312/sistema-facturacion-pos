@@ -484,6 +484,20 @@ export const routes: Routes = [
         loadComponent: () => import('./features/orders/order-detail.component').then((m) => m.OrderDetailComponent),
       },
       {
+        path: 'rutas',
+        title: 'Rutas de entrega',
+        canActivate: [permissionGuard],
+        data: { permission: 'orders:read', module: 'module:routes' },
+        loadComponent: () => import('./features/routes/routes.component').then((m) => m.RoutesComponent),
+      },
+      {
+        path: 'rutas/:id',
+        title: 'Ruta de entrega',
+        canActivate: [permissionGuard],
+        data: { permission: 'orders:read', module: 'module:routes' },
+        loadComponent: () => import('./features/routes/route-detail.component').then((m) => m.RouteDetailComponent),
+      },
+      {
         path: 'cotizaciones',
         title: 'Cotizaciones',
         canActivate: [permissionGuard],

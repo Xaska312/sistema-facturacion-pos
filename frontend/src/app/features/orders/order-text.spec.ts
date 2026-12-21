@@ -3,6 +3,7 @@ import {
   DraftItem,
   daysUntil,
   deliveryAmounts,
+  partialLineTotal,
   draftProblem,
   draftQuantity,
   draftTotal,
@@ -89,6 +90,23 @@ describe('order-text (decisión 258)', () => {
     // Completa el pedido y sobra anticipo: el servidor lo rechaza, la pantalla lo avisa antes.
     expect(deliveryAmounts({ ...order, items: order.items.slice(1) }, new Set(['b'])).leftover).toBe(150000);
     expect(deliveryAmounts(order, new Set()).completes).toBe(false);
+  });
+
+  it('una parte de una línea vale lo que recibió y el pedido no queda completo (decisión 401)', () => {
+    const item = { unitPrice: 10000, taxBase: 84034, iva: 15966 };
+    expect(partialLineTotal(item, 8, true)).toBe(80000);
+    expect(partialLineTotal({ unitPrice: 10000, taxBase: 100000, iva: 19000 }, 8, false)).toBe(95200);
+    const order = { depositAvailable: 0, items: [
+      { id: 'a', delivered: false, total: 100000 }, { id: 'b', delivered: false, total: 50000 },
+    ] } as unknown as Order;
+    const partial = deliveryAmounts(order, new Set(['a', 'b']), new Map([['a', 80000]]));
+    expect(partial.total).toBe(130000);
+    expect(partial.completes).toBe(false);
+  });
+
+  it('un pedido abierto en una ruta se ve "En ruta"', () => {
+    expect(orderBadge({ status: 'OPEN', overdue: true, routeNumber: 'RUT-1' }).label).toBe('En ruta');
+    expect(orderBadge({ status: 'DELIVERED', overdue: false, routeNumber: 'RUT-1' }).label).toBe('Entregado');
   });
 
   it('describe las medidas', () => {

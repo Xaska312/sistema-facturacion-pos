@@ -73,6 +73,11 @@ public class ProductController {
                                     @DecimalMin("0") @Digits(integer = 12, fraction = 2) BigDecimal salePrice) {
     }
 
+    /** Presentación nueva desde Recibir mercancía (decisión 403): el precio es el de la unidad por el factor. */
+    public record PresentationRequest(@NotNull UUID unitId,
+                                      @NotNull @DecimalMin(value = "1", inclusive = false) @Digits(integer = 10, fraction = 4) BigDecimal factor) {
+    }
+
     public record BarcodeRequest(@NotBlank @Size(max = 48) String barcode, UUID unitId, Boolean internal) {
     }
 
@@ -175,6 +180,12 @@ public class ProductController {
     @PreAuthorize("hasAuthority('products:manage')")
     public ProductView update(@PathVariable UUID id, @Valid @RequestBody ProductRequest request) {
         return products.update(id, request.toCommand());
+    }
+
+    @PostMapping("/api/v1/products/{id}/presentations")
+    @PreAuthorize("hasAuthority('products:manage')")
+    public ProductView addPresentation(@PathVariable UUID id, @Valid @RequestBody PresentationRequest request) {
+        return products.addPresentation(id, request.unitId(), request.factor());
     }
 
     @PostMapping("/api/v1/products/{id}/activate")

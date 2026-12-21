@@ -15,6 +15,7 @@ import com.poshibrido.orders.application.OrderViews.OrderView;
 import com.poshibrido.orders.application.OrderViews.Summary;
 import com.poshibrido.sales.application.SaleCommands.PaymentLine;
 import com.poshibrido.shared.api.PageResponse;
+import com.poshibrido.shared.error.BusinessRuleException;
 import com.poshibrido.shared.validation.WholePesos;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
@@ -39,7 +40,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /** Pedidos por encargo (decisión 258). */
@@ -90,8 +93,31 @@ public class OrderController {
                                  @Size(max = 3) List<WithholdingApi.@NotNull Line> withholdings) {
     }
 
+    /** Cuánto se entregó de una línea cuando fue menos de lo pedido (decisión 401). */
+    public record DeliverQuantity(@NotNull UUID itemId,
+                                  @NotNull @DecimalMin(value = "0", inclusive = false)
+                                  @Digits(integer = 10, fraction = 4) BigDecimal quantity) {
+    }
+
     public record DeliverRequest(@NotEmpty @Size(max = 100) List<@NotNull UUID> itemIds,
-                                 @Size(max = 10) List<@Valid DeliverPayment> payments) {
+                                 @Size(max = 10) List<@Valid DeliverPayment> payments,
+                                 @Size(max = 100) List<@Valid DeliverQuantity> quantities) {
+
+        public DeliverInput toInput() {
+            List<PaymentLine> lines = payments == null ? List.of() : payments.stream()
+                    .map(p -> new PaymentLine(p.paymentMethodId(), p.amount(), p.reference(),
+                            p.withholdings() == null ? List.of() : p.withholdings()))
+                    .toList();
+            Map<UUID, BigDecimal> partial = new LinkedHashMap<>();
+            if (quantities != null) {
+                for (DeliverQuantity q : quantities) {
+                    if (partial.put(q.itemId(), q.quantity()) != null) {
+                        throw new BusinessRuleException("Una línea aparece dos veces en lo entregado.");
+                    }
+                }
+            }
+            return new DeliverInput(itemIds, lines, partial);
+        }
     }
 
     public record CancelRequest(@NotBlank @Size(max = 255) String reason, UUID refundMethodId,
@@ -149,11 +175,7 @@ public class OrderController {
     @PreAuthorize("hasAuthority('orders:create') and hasAuthority('sales:create')")
     public DeliveryResult deliver(@PathVariable UUID id, @Valid @RequestBody DeliverRequest request,
                                   @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) {
-        List<PaymentLine> payments = request.payments() == null ? List.of() : request.payments().stream()
-                .map(p -> new PaymentLine(p.paymentMethodId(), p.amount(), p.reference(),
-                        p.withholdings() == null ? List.of() : p.withholdings()))
-                .toList();
-        return service.deliver(id, new DeliverInput(request.itemIds(), payments), idempotencyKey);
+        return service.deliver(id, request.toInput(), idempotencyKey);
     }
 
     @PostMapping("/{id}/cancel")

@@ -12,7 +12,7 @@ import { ToastService } from '../../shared/ui/toast.service';
 import { ButtonComponent } from '../../shared/ui/button.component';
 import { ButtonLinkComponent } from '../../shared/ui/button-link.component';
 import { AppInputDirective } from '../../shared/ui/input.directive';
-import { CREDIT_METHOD_CODE, DEPOSIT_METHOD_CODE, Branch, Party, PaymentMethod, Product } from '../../core/api/api.models';
+import { CREDIT_METHOD_CODE, DEPOSIT_METHOD_CODE, Branch, Party, PaymentMethod, Product, Unit } from '../../core/api/api.models';
 import { CashApi } from '../../core/api/cash.api';
 import { CatalogApi } from '../../core/api/catalog.api';
 import { InventoryApi } from '../../core/api/inventory.api';
@@ -28,6 +28,7 @@ import {
 import { newIdempotencyKey } from '../../core/api/sales.api';
 import { permissionFlag } from '../../core/auth/permission-flag';
 import { AuthService } from '../../core/auth/auth.service';
+import { problemMessage } from '../../core/errors/problem';
 import { documentShortLabel } from '../../shared/document-types';
 import { PesosInputDirective } from '../../shared/forms/pesos-input.directive';
 import { netCost, shownCost } from '../../shared/cost-tax';
@@ -50,6 +51,8 @@ import {
   invoiceLineNotice,
   invoiceTotalNotice,
   lineAmounts,
+  missingPresentation,
+  packageUnitGuess,
   linesProblem,
   needsTemperature,
   receiptLine,
@@ -353,6 +356,37 @@ import {
           }
           @if (notice(line); as n) {
             <small class="md:col-span-12 text-xs text-warning" role="status">{{ n }}</small>
+          }
+          <!-- Decisión 403: la factura trae el producto por paca, caja o canasta y el producto aún no tiene esa presentación. -->
+          @if (canCreateProducts() && missing(line); as per) {
+            @if (presentationFor() === line.key) {
+              <div class="md:col-span-12 flex flex-wrap items-end gap-2 rounded-xl bg-surface-alt p-3">
+                <label class="flex flex-col gap-1">
+                  <span class="text-xs font-medium">Se llama</span>
+                  <select class="border rounded-lg px-2 py-2" [ngModel]="presentationUnit()"
+                          (ngModelChange)="presentationUnit.set($event)">
+                    @for (u of freeUnits(line); track u.id) {
+                      <option [value]="u.id">{{ u.name }} ({{ u.code }})</option>
+                    }
+                  </select>
+                </label>
+                <label class="flex flex-col gap-1 w-28">
+                  <span class="text-xs font-medium">Unidades que trae</span>
+                  <input appInput type="number" min="2" step="1" [ngModel]="presentationFactor()"
+                         (ngModelChange)="presentationFactor.set($event)" />
+                </label>
+                <app-button label="Crear y usar" icon="pi pi-check" size="small" [loading]="savingPresentation()"
+                            [disabled]="!presentationUnit() || !(presentationFactor() > 1)" (clicked)="createPresentation(i)" />
+                <app-button label="Cancelar" size="small" [text]="true" (clicked)="presentationFor.set(null)" />
+                <small class="basis-full text-xs text-muted">Queda guardada en el producto: se sigue vendiendo por unidad,
+                  el costo por unidad sale de dividir y la próxima factura de este proveedor ya la trae elegida.</small>
+              </div>
+            } @else {
+              <div class="md:col-span-12">
+                <app-button [label]="'Crear presentación ×' + per" icon="pi pi-box" size="small" severity="secondary"
+                            [outlined]="true" (clicked)="openPresentation(line, per)" />
+              </div>
+            }
           }
         </article>
       } @empty {
@@ -731,6 +765,64 @@ export class ReceiptEditorComponent implements OnInit, HasUnsavedChanges {
   remove(index: number): void {
     this.lines.update((list) => list.filter((_, i) => i !== index));
     this.touch();
+  }
+
+  // ------------------------------------------------------------------ presentación desde la factura (decisión 403)
+
+  protected readonly presentationFor = signal<number | null>(null);
+  protected readonly presentationUnit = signal<string | null>(null);
+  protected readonly presentationFactor = signal<number>(0);
+  protected readonly savingPresentation = signal(false);
+  private readonly allUnits = signal<Unit[]>([]);
+
+  protected missing(line: ReceiptDraftLine): number | null {
+    this.version();
+    return missingPresentation(line);
+  }
+
+  protected freeUnits(line: ReceiptDraftLine): Unit[] {
+    const taken = line.units.map((u) => u.id);
+    return this.allUnits().filter((u) => u.active && !taken.includes(u.id));
+  }
+
+  protected openPresentation(line: ReceiptDraftLine, per: number): void {
+    const open = (units: Unit[]): void => {
+      this.allUnits.set(units);
+      this.presentationUnit.set(packageUnitGuess(line.invoice?.unitCode ?? null, line.invoice?.description ?? '',
+        units.filter((u) => u.active), line.units.map((u) => u.id)));
+      this.presentationFactor.set(per);
+      this.presentationFor.set(line.key);
+    };
+    if (this.allUnits().length > 0) {
+      open(this.allUnits());
+      return;
+    }
+    this.catalog.units().subscribe({ next: open });
+  }
+
+  protected createPresentation(index: number): void {
+    const line = this.lines()[index];
+    const unitId = this.presentationUnit();
+    const factor = Number(this.presentationFactor());
+    if (!line || !unitId || !(factor > 1)) {
+      return;
+    }
+    this.savingPresentation.set(true);
+    this.catalog.addPresentation(line.productId, unitId, factor).subscribe({
+      next: (product) => {
+        this.savingPresentation.set(false);
+        this.presentationFor.set(null);
+        const units = receiptLine(product, line.key).units;
+        // El costo de la factura ya es por empaque: se deja como está al pasar a la presentación nueva.
+        this.lines.update((list) => list.map((l, i) => (i === index ? { ...l, units, unitId } : l)));
+        this.touch();
+        this.messages.add({ severity: 'success', summary: 'Presentación creada', detail: `${product.name} ×${factor}` });
+      },
+      error: (err: unknown) => {
+        this.savingPresentation.set(false);
+        this.messages.add({ severity: 'error', summary: 'No se creó la presentación', detail: problemMessage(err) });
+      },
+    });
   }
 
   protected notice(line: ReceiptDraftLine): string | null {

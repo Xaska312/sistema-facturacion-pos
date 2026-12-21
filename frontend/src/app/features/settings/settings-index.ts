@@ -23,6 +23,7 @@ export interface SettingsIndexEntry {
  */
 export function settingsIndex(f: SettingsFlags): SettingsIndexEntry[] {
   const all: [boolean, string, string][] = [
+    [true, 'nombre', 'Nombre y razón social'],
     [true, 'tipo', 'Tipo y módulos'],
     [f.subscription, 'suscripcion', 'Suscripción'],
     [true, 'ventas', 'Ventas e impuestos'],

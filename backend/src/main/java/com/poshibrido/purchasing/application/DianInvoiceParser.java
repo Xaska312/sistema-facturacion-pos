@@ -66,7 +66,7 @@ public final class DianInvoiceParser {
     public record ParsedLine(int lineNo, String description, String sellerCode, String standardCode, String unitCode,
                              boolean packageUnit, BigDecimal quantity, BigDecimal unitCost, BigDecimal taxRate,
                              BigDecimal discount, String lotNumber, LocalDate expirationDate, String color,
-                             List<SizeQuantity> sizes) {
+                             List<SizeQuantity> sizes, Integer unitsPerPackage) {
 
         public ParsedLine {
             sizes = sizes == null ? List.of() : List.copyOf(sizes);
@@ -74,9 +74,17 @@ public final class DianInvoiceParser {
 
         public ParsedLine(int lineNo, String description, String sellerCode, String standardCode, String unitCode,
                           boolean packageUnit, BigDecimal quantity, BigDecimal unitCost, BigDecimal taxRate,
+                          BigDecimal discount, String lotNumber, LocalDate expirationDate, String color,
+                          List<SizeQuantity> sizes) {
+            this(lineNo, description, sellerCode, standardCode, unitCode, packageUnit, quantity, unitCost, taxRate,
+                    discount, lotNumber, expirationDate, color, sizes, null);
+        }
+
+        public ParsedLine(int lineNo, String description, String sellerCode, String standardCode, String unitCode,
+                          boolean packageUnit, BigDecimal quantity, BigDecimal unitCost, BigDecimal taxRate,
                           BigDecimal discount, String lotNumber, LocalDate expirationDate) {
             this(lineNo, description, sellerCode, standardCode, unitCode, packageUnit, quantity, unitCost, taxRate,
-                    discount, lotNumber, expirationDate, null, List.of());
+                    discount, lotNumber, expirationDate, null, List.of(), null);
         }
     }
 

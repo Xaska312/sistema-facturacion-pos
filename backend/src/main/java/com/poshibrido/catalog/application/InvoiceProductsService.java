@@ -54,7 +54,19 @@ public class InvoiceProductsService {
      */
     public record Item(int lineNo, String sku, String name, String category, String unitCode, String taxCode,
                        BigDecimal cost, BigDecimal price, String barcode, UUID sizeScaleId, String color,
-                       List<SizeQuantity> sizes) {
+                       List<SizeQuantity> sizes, String packageUnitCode, Integer packageFactor) {
+
+        public Item(int lineNo, String sku, String name, String category, String unitCode, String taxCode,
+                    BigDecimal cost, BigDecimal price, String barcode, UUID sizeScaleId, String color,
+                    List<SizeQuantity> sizes) {
+            this(lineNo, sku, name, category, unitCode, taxCode, cost, price, barcode, sizeScaleId, color, sizes, null,
+                    null);
+        }
+
+        /** Decisión 403: viene en paca o caja de varias y se vende por unidad. */
+        boolean packaged() {
+            return packageFactor != null && packageFactor > 1 && packageUnitCode != null && !packageUnitCode.isBlank();
+        }
 
         boolean withSizes() {
             return sizes != null && !sizes.isEmpty();
@@ -101,11 +113,24 @@ public class InvoiceProductsService {
     private Created simple(Item item, UUID categoryId, UUID taxId) {
         Unit unit = units.findByCode(nz(item.unitCode()).toUpperCase(Locale.ROOT)).filter(Unit::isActive)
                 .orElseThrow(() -> new BusinessRuleException("elige la unidad."));
+        // Decisión 403: si viene en paca ×12 y se vende por unidad, el producto queda por unidad con la presentación
+        // (el costo que llega es el de la unidad) y el código de barras de la factura, que es el de la paca, va en ella.
+        List<ProductCommand.Conversion> conversions = List.of();
+        UUID barcodeUnit = unit.getId();
+        if (item.packaged()) {
+            Unit pack = units.findByCode(item.packageUnitCode().trim().toUpperCase(Locale.ROOT)).filter(Unit::isActive)
+                    .orElseThrow(() -> new BusinessRuleException("la unidad del empaque no existe."));
+            if (pack.getId().equals(unit.getId())) {
+                throw new BusinessRuleException("el empaque y la unidad de venta no pueden ser la misma.");
+            }
+            conversions = List.of(new ProductCommand.Conversion(pack.getId(), BigDecimal.valueOf(item.packageFactor()), null));
+            barcodeUnit = pack.getId();
+        }
         String barcode = item.barcode() == null ? "" : item.barcode().replaceAll("\\D", "");
         List<ProductCommand.Barcode> barcodes = barcode.length() >= 8 && barcode.length() <= 14
-                ? List.of(new ProductCommand.Barcode(barcode, unit.getId(), false)) : List.of();
+                ? List.of(new ProductCommand.Barcode(barcode, barcodeUnit, false)) : List.of();
         ProductView p = products.create(new ProductCommand(item.sku(), item.name(), null, categoryId, unit.getId(), taxId,
-                money(item.cost()), money(item.price()), true, false, List.of(), barcodes, List.of()));
+                money(item.cost()), money(item.price()), true, false, conversions, barcodes, List.of()));
         return new Created(p.id(), p.sku(), p.name(), unit.getId(), null, null);
     }
 

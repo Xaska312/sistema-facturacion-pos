@@ -128,6 +128,7 @@ const ACTIONS: Readonly<Record<string, string>> = {
   TAB_OPENED: 'Abrió una cuenta',
   TAB_UPDATED: 'Cambió los datos de una cuenta',
   BUSINESS_PROFILE_CHANGED: 'Cambió el tipo de negocio o sus módulos',
+  BUSINESS_RENAMED: 'Cambió el nombre comercial o la razón social',
   BUSINESS_REACTIVATED: 'Reactivó el negocio',
   BUSINESS_SUSPENDED: 'Suspendió el negocio',
   CASH_MOVEMENT_CREATED: 'Registró un movimiento de caja',

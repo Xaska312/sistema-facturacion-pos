@@ -30,14 +30,20 @@ const EMPTY_MODELS: PageResponse<ProductModelRow> = { content: [], page: 0, size
   imports: [SkeletonComponent],
   template: `
     <!-- Decisión 400: en vez de una fila larga que toca deslizar, un botón abre todas las categorías en orden. -->
-    <nav class="flex flex-wrap gap-2 pb-2 shrink-0" aria-label="Categorías de productos">
+    <!-- Decisión 402: en Ajustes se puede volver a la fila que se desliza de lado (categoryPanel = false). -->
+    <nav class="flex gap-2 pb-2 shrink-0" [class.flex-wrap]="categoryPanel()" [class.chips]="!categoryPanel()"
+         aria-label="Categorías de productos">
       <button type="button" class="chip" [attr.aria-pressed]="!searching() && tab() === 'favorites'" (click)="select('favorites')">
         <i class="pi pi-star-fill text-xs" aria-hidden="true"></i>Favoritos
       </button>
       @if (onlyCategories() === null) {
         <button type="button" class="chip" [attr.aria-pressed]="!searching() && tab() === 'all'" (click)="select('all')">Todos</button>
       }
-      @if (visibleCategories().length > 0) {
+      @if (!categoryPanel()) {
+        @for (c of visibleCategories(); track c.id) {
+          <button type="button" class="chip" [attr.aria-pressed]="!searching() && tab() === c.id" (click)="select(c.id)">{{ c.name }}</button>
+        }
+      } @else if (visibleCategories().length > 0) {
         <button type="button" class="chip" [attr.aria-pressed]="!searching() && !!currentCategory()"
                 [attr.aria-expanded]="categoriesOpen()" aria-controls="all-categories" (click)="categoriesOpen.set(!categoriesOpen())">
           <i class="pi pi-th-large text-xs" aria-hidden="true"></i>{{ currentCategory()?.name ?? 'Todas las categorías' }}
@@ -45,7 +51,7 @@ const EMPTY_MODELS: PageResponse<ProductModelRow> = { content: [], page: 0, size
         </button>
       }
     </nav>
-    @if (categoriesOpen()) {
+    @if (categoryPanel() && categoriesOpen()) {
       <div id="all-categories" class="category-panel shrink-0 mb-2" role="group" aria-label="Todas las categorías">
         @for (c of visibleCategories(); track c.id) {
           <button type="button" class="chip chip--cell" [attr.aria-pressed]="!searching() && tab() === c.id"
@@ -150,6 +156,11 @@ const EMPTY_MODELS: PageResponse<ProductModelRow> = { content: [], page: 0, size
     .cards {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(min(10rem, calc(50% - 0.375rem)), 1fr));
+    }
+    /* Fila de categorías como antes (decisión 402): se desliza de lado con una barra delgada. */
+    .chips {
+      overflow-x: auto;
+      scrollbar-width: thin;
     }
     /* Todas las categorías en orden, en cuadrícula (decisión 400); si son muchas, el panel se desplaza hacia abajo. */
     .category-panel {
@@ -298,9 +309,13 @@ export class ProductGridComponent implements OnInit {
   protected readonly placeholders = [0, 1, 2, 3, 4, 5, 6, 7];
   protected readonly categories = computed(() =>
     (this.offline() ? this.offlineCatalog.gridCategories() : this.serverCategories()));
+  /** Categorías con el botón "Todas las categorías" (por defecto) o en una fila deslizable (decisión 402). */
+  readonly categoryPanel = input(true);
   protected readonly visibleCategories = computed(() => {
     const only = this.onlyCategories();
-    return sortedCategories(only === null ? this.categories() : this.categories().filter((c) => only.includes(c.id)));
+    const shown = only === null ? this.categories() : this.categories().filter((c) => only.includes(c.id));
+    // En la fila de antes (decisión 402) van en el orden de siempre; con el botón, en orden alfabético (decisión 400).
+    return this.categoryPanel() ? sortedCategories(shown) : shown;
   });
   /** Panel con todas las categorías (decisión 400). */
   protected readonly categoriesOpen = signal(false);

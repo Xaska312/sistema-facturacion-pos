@@ -134,8 +134,16 @@ public class OrderService {
         }
     }
 
-    /** {@code payments}: cómo se paga lo que el anticipo no cubre (como en el POS: efectivo con cambio, fiado…). */
-    public record DeliverInput(List<UUID> itemIds, List<PaymentLine> payments) {
+    /**
+     * {@code payments}: cómo se paga lo que el anticipo no cubre (como en el POS: efectivo con cambio, fiado…).
+     * {@code quantities}: cuánto se entregó de una línea cuando fue menos de lo pedido (ruta de entrega, decisión 401):
+     * la línea se parte y el resto sigue pendiente en el pedido. Sin valor, la línea se entrega completa.
+     */
+    public record DeliverInput(List<UUID> itemIds, List<PaymentLine> payments, Map<UUID, BigDecimal> quantities) {
+
+        public DeliverInput(List<UUID> itemIds, List<PaymentLine> payments) {
+            this(itemIds, payments, Map.of());
+        }
     }
 
     public record CancelInput(String reason, UUID refundMethodId, String reference) {
@@ -351,7 +359,7 @@ public class OrderService {
             throw new BusinessRuleException("Elige qué vas a entregar.");
         }
         Set<UUID> wanted = new LinkedHashSet<>(in.itemIds());
-        List<OrderItem> all = items.findByOrderIdOrderByLineNoAsc(orderId);
+        List<OrderItem> all = new ArrayList<>(items.findByOrderIdOrderByLineNoAsc(orderId));
         List<OrderItem> chosen = all.stream().filter(i -> wanted.contains(i.getId())).toList();
         if (chosen.size() != wanted.size()) {
             throw new NotFoundException("Alguna línea no es de este pedido.");
@@ -363,6 +371,9 @@ public class OrderService {
                 .orElseThrow(() -> new NotFoundException("Cliente no encontrado."));
         BusinessSettings cfg = settings.current();
         Map<UUID, StockProduct> products = catalog.stockProducts(chosen.stream().map(OrderItem::getProductId).toList());
+        if (in.quantities() != null && !in.quantities().isEmpty()) {
+            all = splitPartial(order, all, chosen, in.quantities(), products, customer, cfg, actor);
+        }
         List<ItemLine> lines = new ArrayList<>();
         List<String> names = new ArrayList<>();
         BigDecimal saleTotal = BigDecimal.ZERO;
@@ -427,6 +438,73 @@ public class OrderService {
         after.put("completed", completes);
         audit.log("ORDER_DELIVERED", "order", orderId, null, after);
         return saleId;
+    }
+
+    /**
+     * Parte las líneas de las que se entregó menos de lo pedido (decisión 401): la línea queda con lo entregado y una
+     * línea nueva, pendiente, con el resto, al mismo precio. Las líneas por medidas se entregan completas o no se
+     * entregan. Devuelve todas las líneas del pedido, con las nuevas.
+     */
+    private List<OrderItem> splitPartial(CustomerOrder order, List<OrderItem> all, List<OrderItem> chosen,
+                                         Map<UUID, BigDecimal> quantities, Map<UUID, StockProduct> products,
+                                         CustomerRef customer, BusinessSettings cfg, UUID actor) {
+        Set<UUID> chosenIds = new LinkedHashSet<>();
+        chosen.forEach(i -> chosenIds.add(i.getId()));
+        for (UUID id : quantities.keySet()) {
+            if (!chosenIds.contains(id)) {
+                throw new BusinessRuleException("Solo se indica cuánto se entregó de las líneas que se entregan.");
+            }
+        }
+        List<OrderItem> result = new ArrayList<>(all);
+        int lineNo = all.stream().mapToInt(OrderItem::getLineNo).max().orElse(0);
+        BigDecimal total = order.getTotal();
+        for (OrderItem item : chosen) {
+            BigDecimal wanted = quantities.get(item.getId());
+            if (wanted == null) {
+                continue;
+            }
+            BigDecimal quantity = wanted.setScale(4, RoundingMode.HALF_UP);
+            StockProduct product = products.get(item.getProductId());
+            String name = product == null ? "el producto" : product.name();
+            if (quantity.signum() <= 0) {
+                throw new BusinessRuleException("Si no se entregó nada de " + name + ", desmárcalo.");
+            }
+            int cmp = quantity.compareTo(item.getQuantity());
+            if (cmp > 0) {
+                throw new BusinessRuleException("De " + name + " se pidieron " + item.getQuantity().stripTrailingZeros()
+                        .toPlainString() + ": no se puede entregar más.");
+            }
+            if (cmp == 0) {
+                continue;
+            }
+            if (item.getWidth() != null) {
+                throw new BusinessRuleException("Las líneas por medidas (" + name + ") se entregan completas.");
+            }
+            if (product != null && !product.baseUnitAllowsDecimals() && quantity.stripTrailingZeros().scale() > 0) {
+                throw new BusinessRuleException(name + " se entrega en unidades enteras.");
+            }
+            BigDecimal rest = item.getQuantity().subtract(quantity);
+            BigDecimal taxRate = pricing.price(item.getProductId(), null, customer.priceListId()).taxRate();
+            BigDecimal deliveredTotal = SaleCalculator.line(item.getUnitPrice(), quantity, BigDecimal.ZERO, taxRate,
+                    cfg.pricesIncludeTax()).total();
+            BigDecimal restTotal = SaleCalculator.line(item.getUnitPrice(), rest, BigDecimal.ZERO, taxRate,
+                    cfg.pricesIncludeTax()).total();
+            total = total.subtract(item.getTotal()).add(deliveredTotal).add(restTotal);
+            item.apply(new OrderItem.Data(item.getProductId(), item.getDescription(), null, null, quantity,
+                    item.getUnitPrice(), deliveredTotal));
+            OrderItem remainder = OrderItem.of(order.getId(), ++lineNo, new OrderItem.Data(item.getProductId(),
+                    item.getDescription(), null, null, rest, item.getUnitPrice(), restTotal));
+            em.persist(remainder);
+            result.add(remainder);
+            Map<String, Object> after = new LinkedHashMap<>();
+            after.put("productId", item.getProductId());
+            after.put("delivered", quantity);
+            after.put("pending", rest);
+            audit.log("ORDER_LINE_SPLIT", "order", order.getId(), null, after);
+        }
+        order.setTotal(total, actor);
+        em.flush();
+        return result;
     }
 
     // ------------------------------------------------------------------ cancelar

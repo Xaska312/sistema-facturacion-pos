@@ -16,6 +16,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -41,6 +45,18 @@ public class BusinessProfileService {
     public record BusinessProfile(BusinessType businessType, List<BusinessModule> modules, boolean canEdit) {
     }
 
+    /**
+     * Nombre comercial y razón social (decisión 403). {@code nextChangeAt}: desde cuándo se pueden volver a cambiar
+     * (null si ya se puede).
+     */
+    public record BusinessNames(String legalName, String tradeName, boolean canEdit, Instant nextChangeAt) {
+    }
+
+    /** Cada cuánto puede el dueño cambiar el nombre o la razón social (decisión 403). */
+    public static final Duration RENAME_EVERY = Duration.ofDays(30);
+    private static final ZoneId COLOMBIA = ZoneId.of("America/Bogota");
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d/MM/yyyy");
+
     private final TenantRepository tenants;
     private final TenantDirectory directory;
     private final SecurityEventLogger securityEvents;
@@ -61,12 +77,85 @@ public class BusinessProfileService {
         requireOwnerCanChoose(tenant.getBusinessType(), type);
         Set<BusinessModule> requested = modules == null ? Set.of() : Set.copyOf(modules);
         BusinessModule.missingRequirement(requested).ifPresent(m -> {
-            throw new BusinessRuleException(m == BusinessModule.KITCHEN
-                    ? "Cocina y comandas necesita Mesas encendido."
-                    : "Ese módulo necesita otro que está apagado.");
+            throw new BusinessRuleException(switch (m) {
+                case KITCHEN -> "Cocina y comandas necesita Mesas encendido.";
+                case ROUTES -> "Rutas de entrega necesita Pedidos encendido.";
+                default -> "Ese módulo necesita otro que está apagado.";
+            });
         });
         apply(tenant, actorId, type, requested, "dueño");
         return view(tenant, actorId);
+    }
+
+    @Transactional(readOnly = true)
+    public BusinessNames names(UUID tenantId, UUID viewerId) {
+        return namesView(require(tenantId), viewerId, Instant.now());
+    }
+
+    /**
+     * El dueño cambia el nombre comercial (el de los tiquetes, cotizaciones y correos) y la razón social. Una vez cada
+     * 30 días, para que el nombre que ven los clientes no cambie a cada rato; si nada cambió, no cuenta.
+     */
+    @Transactional
+    public BusinessNames rename(UUID tenantId, UUID actorId, String legalName, String tradeName) {
+        return rename(tenantId, actorId, legalName, tradeName, Instant.now());
+    }
+
+    BusinessNames rename(UUID tenantId, UUID actorId, String legalName, String tradeName, Instant now) {
+        Tenant tenant = require(tenantId);
+        if (!tenant.isOwnedBy(actorId)) {
+            throw new ForbiddenException("Solo el dueño del negocio puede cambiar el nombre y la razón social.");
+        }
+        String legal = clean(legalName, "la razón social");
+        String trade = clean(tradeName, "el nombre comercial");
+        if (legal.equals(tenant.getLegalName()) && trade.equals(tenant.getTradeName())) {
+            return namesView(tenant, actorId, now);
+        }
+        Instant next = nextChangeAt(tenant, now);
+        if (next != null) {
+            throw new BusinessRuleException("Ya cambiaste el nombre el " + DAY.format(tenant.getNamesChangedAt().atZone(COLOMBIA))
+                    + ". Puedes volver a cambiarlo desde el " + DAY.format(next.atZone(COLOMBIA))
+                    + ". Si es urgente, escríbenos.");
+        }
+        Map<String, Object> before = names(tenant.getLegalName(), tenant.getTradeName());
+        Map<String, Object> after = names(legal, trade);
+        tenant.rename(legal, trade, now);
+        directory.evict(tenant.getId());
+        securityEvents.record(SecurityEvent.TENANT_RENAMED, actorId, null, tenant.getId(), after);
+        audit.logIn(tenant.getSchemaName(), actorId, "BUSINESS_RENAMED", "business", tenant.getId(), before, after);
+        return namesView(tenant, actorId, now);
+    }
+
+    static Instant nextChangeAt(Tenant tenant, Instant now) {
+        Instant last = tenant.getNamesChangedAt();
+        if (last == null) {
+            return null;
+        }
+        Instant next = last.plus(RENAME_EVERY);
+        return next.isAfter(now) ? next : null;
+    }
+
+    private static String clean(String value, String what) {
+        String v = value == null ? "" : value.trim().replaceAll("\\s+", " ");
+        if (v.isEmpty()) {
+            throw new BusinessRuleException("Escribe " + what + ".");
+        }
+        if (v.length() > 200) {
+            throw new BusinessRuleException("El texto de " + what + " es muy largo (máximo 200 letras).");
+        }
+        return v;
+    }
+
+    private static Map<String, Object> names(String legal, String trade) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("legalName", legal);
+        data.put("tradeName", trade);
+        return data;
+    }
+
+    private static BusinessNames namesView(Tenant tenant, UUID viewerId, Instant now) {
+        return new BusinessNames(tenant.getLegalName(), tenant.getTradeName(), tenant.isOwnedBy(viewerId),
+                nextChangeAt(tenant, now));
     }
 
     /**
@@ -93,7 +182,7 @@ public class BusinessProfileService {
         }
         if (!requested.isOpen() && requested != current) {
             throw new BusinessRuleException("Ese tipo de negocio estará disponible pronto. Por ahora elige Comercio, "
-                    + "Servicios o Restaurante.");
+                    + "Servicios, Restaurante, Droguería o Distribuidora.");
         }
     }
 

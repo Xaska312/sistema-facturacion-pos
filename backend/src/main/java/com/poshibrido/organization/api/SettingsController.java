@@ -51,7 +51,9 @@ public class SettingsController {
             /** Los costos se escriben con IVA incluido (decisión 348). Sin dato se conserva. */
             Boolean costsIncludeTax,
             /** Hora en que empieza el día del negocio (decisión 380), 0 a 11. Sin dato se conserva. */
-            @Min(0) @Max(11) Integer dayStartHour) {
+            @Min(0) @Max(11) Integer dayStartHour,
+            /** Categorías de Vender con "Todas las categorías" o en fila (decisión 402). Sin dato se conserva. */
+            Boolean categoryPanel) {
     }
 
     @GetMapping
@@ -80,6 +82,7 @@ public class SettingsController {
                 request.timezone().trim(), request.currency().trim(), request.receiptFooter(),
                 request.maxDiscountPercent(), cashCloseEmail, quoteValidityDays, quoteTerms, tipPercent,
                 expiryAlertMonths, receiptHeader, creditReminder, costsIncludeTax,
-                request.dayStartHour() == null ? current.dayStartHour() : request.dayStartHour()));
+                request.dayStartHour() == null ? current.dayStartHour() : request.dayStartHour(),
+                request.categoryPanel() == null ? current.categoryPanel() : request.categoryPanel()));
     }
 }

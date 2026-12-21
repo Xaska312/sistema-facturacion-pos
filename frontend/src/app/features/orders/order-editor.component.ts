@@ -27,6 +27,8 @@ interface CustomerChoice {
   name: string;
   document: string;
   phone: string | null;
+  /** Lista de precios del cliente (Mayorista…): los productos se agregan con ese precio (decisión 401). */
+  priceListName?: string | null;
 }
 
 /**
@@ -50,6 +52,9 @@ interface CustomerChoice {
             <span class="pi pi-user text-muted" aria-hidden="true"></span>
             <span class="font-medium">{{ c.name }}</span>
             <span class="text-sm text-muted">{{ c.document }}{{ c.phone ? ' · ' + c.phone : '' }}</span>
+            @if (c.priceListName) {
+              <span class="text-xs text-brand">Precios: {{ c.priceListName }}</span>
+            }
             @if (!id()) {
               <app-button label="Cambiar" size="small" [text]="true" (clicked)="customer.set(null)" />
             }
@@ -72,6 +77,9 @@ interface CustomerChoice {
                   <button type="button" class="w-full min-h-11 text-left px-3 py-2 hover:bg-surface-alt" (click)="pickCustomer(c)">
                     <span class="font-medium">{{ c.displayName }}</span>
                     <span class="text-muted"> · {{ docShort(c.documentType) }} {{ c.formattedDocument }}</span>
+                    @if (c.priceListName) {
+                      <span class="text-xs text-brand"> · {{ c.priceListName }}</span>
+                    }
                   </button>
                 </li>
               }
@@ -328,9 +336,32 @@ export class OrderEditorComponent implements OnInit, HasUnsavedChanges {
 
   pickCustomer(party: Party): void {
     this.customer.set({ id: party.id, name: party.displayName,
-      document: `${documentShortLabel(party.documentType)} ${party.formattedDocument}`, phone: party.phone });
+      document: `${documentShortLabel(party.documentType)} ${party.formattedDocument}`, phone: party.phone,
+      priceListName: party.priceListName });
     this.customerResults.set([]);
     this.customerSearched.set(false);
+    // Las líneas que tienen el precio que se puso solo toman el del cliente (p. ej. Mayorista, decisión 401).
+    for (const item of this.items()) {
+      if (item.autoPrice !== undefined && item.unitPrice === item.autoPrice) {
+        this.applyCustomerPrice(item.key, item.productId);
+      }
+    }
+  }
+
+  /** Precio del producto para el cliente elegido (su lista de precios); si el cajero ya lo cambió, no se toca. */
+  private applyCustomerPrice(key: number, productId: string): void {
+    const customer = this.customer();
+    if (!customer) {
+      return;
+    }
+    this.sales.price(productId, null, customer.id).pipe(catchError(() => of(null))).subscribe((found) => {
+      if (!found || !(Number(found.price) > 0) || found.openPrice) {
+        return;
+      }
+      const price = Number(found.price);
+      this.items.update((list) => list.map((i) => i.key === key && i.unitPrice === i.autoPrice
+        ? { ...i, unitPrice: price, autoPrice: price } : i));
+    });
   }
 
   openNewCustomer(): void {
@@ -371,8 +402,10 @@ export class OrderEditorComponent implements OnInit, HasUnsavedChanges {
     this.productResults.set([]);
     this.productText = '';
     const allowsDecimals = this.allowsDecimals(product);
+    const key = this.nextKey++;
+    const price = product.salePrice > 0 ? product.salePrice : null;
     this.items.update((list) => [...list, {
-      key: this.nextKey++,
+      key,
       productId: product.id,
       sku: product.sku,
       productName: product.name,
@@ -384,8 +417,12 @@ export class OrderEditorComponent implements OnInit, HasUnsavedChanges {
       width: null,
       length: null,
       quantity: allowsDecimals && product.baseUnitCode === 'M2' ? null : 1,
-      unitPrice: product.salePrice > 0 ? product.salePrice : null,
+      unitPrice: price,
+      autoPrice: price,
     }]);
+    if (this.customer()?.priceListName) {
+      this.applyCustomerPrice(key, product.id);
+    }
   }
 
   remove(index: number): void {

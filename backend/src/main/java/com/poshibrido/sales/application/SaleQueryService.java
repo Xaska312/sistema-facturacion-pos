@@ -86,7 +86,7 @@ public class SaleQueryService {
         BusinessSettings cfg = settings.current();
         return new PosConfig(cfg.pricesIncludeTax(), cfg.maxDiscountPercent(), cfg.allowNegativeStock(),
                 cfg.currency(), cfg.receiptFooter(), businessName(), CustomerApi.FINAL_CONSUMER_ID, cfg.tipPercent(),
-                cfg.receiptHeader());
+                cfg.receiptHeader(), cfg.categoryPanel());
     }
 
     /** Precio vigente de un producto en una unidad para el cliente indicado (consumidor final si es nulo). */

@@ -52,6 +52,9 @@ import { PAYMENT_LABEL, dueLabel, formatDay, orderBadge, orderWhatsAppLink, size
     @if (order(); as o) {
       <div class="flex flex-wrap items-center gap-3 mb-4">
         <app-status-badge [status]="badge(o).key" [label]="badge(o).label" />
+        @if (o.routeNumber && o.status === 'OPEN') {
+          <a class="text-sm text-brand hover:underline" [routerLink]="['/app/rutas', o.routeId]">Va en la ruta {{ o.routeNumber }}</a>
+        }
         <span class="text-sm">Entrega: <strong>{{ day(o.dueDate) }}</strong>
           @if (o.status === 'OPEN') {
             <span [class.text-danger]="o.overdue" [class.text-muted]="!o.overdue"> · {{ due(o) }}</span>

@@ -3,7 +3,7 @@ import type { DispensationInput } from './pharmacy.api';
 
 /** Modelos de la API (espejo de los DTO del backend). */
 
-export type BusinessType = 'RETAIL' | 'PHARMACY' | 'RESTAURANT' | 'SERVICES';
+export type BusinessType = 'RETAIL' | 'PHARMACY' | 'RESTAURANT' | 'SERVICES' | 'DISTRIBUTOR';
 export type TenantStatus = 'PROVISIONING' | 'ACTIVE' | 'SUSPENDED' | 'FAILED' | 'DELETED';
 
 export interface UserSummary {
@@ -244,6 +244,8 @@ export interface BusinessSettings {
   costsIncludeTax?: boolean;
   /** Hora en que empieza el día del negocio, 0 (medianoche) a 11 (decisión 380). */
   dayStartHour?: number;
+  /** Categorías de Vender con "Todas las categorías" (true, por defecto) o en una fila como antes (decisión 402). */
+  categoryPanel?: boolean;
 }
 
 export interface Department {
@@ -850,6 +852,8 @@ export interface PosConfig {
   tipPercent?: number;
   /** Encabezado libre del negocio (decisión 331), para el tiquete hecho sin internet (decisión 332). */
   receiptHeader?: string | null;
+  /** Categorías con "Todas las categorías" (true) o en una fila deslizable (decisión 402); sin dato, true. */
+  categoryPanel?: boolean;
 }
 
 export interface SaleItemInput {
@@ -1463,6 +1467,9 @@ export interface Order {
   /** Base gravable e IVA de lo que falta entregar (decisión 322). */
   pendingTaxBase: number;
   pendingIva: number;
+  /** Ruta abierta en que va el pedido (decisión 401). */
+  routeId: string | null;
+  routeNumber: string | null;
 }
 
 export interface OrderRow {
@@ -1479,6 +1486,9 @@ export interface OrderRow {
   itemCount: number;
   deliveredCount: number;
   createdAt: string;
+  /** Ruta abierta en que va el pedido (decisión 401). */
+  routeId: string | null;
+  routeNumber: string | null;
 }
 
 export interface OrderSummary {
@@ -1526,6 +1536,105 @@ export interface OrderDeliverPayment {
 export interface OrderDelivery {
   order: Order;
   saleId: string;
+}
+
+/** Cuánto se entregó de una línea cuando fue menos de lo pedido (decisión 401). */
+export interface OrderDeliverQuantity {
+  itemId: string;
+  quantity: number;
+}
+
+// ---------------------------------------------------------------- rutas de entrega (decisión 401)
+
+export type RouteStatus = 'OPEN' | 'CLOSED';
+export type RouteFilter = 'OPEN' | 'CLOSED' | 'ALL';
+export type RouteStopResult = 'PENDING' | 'DELIVERED' | 'PARTIAL' | 'NOT_DELIVERED';
+
+export interface RouteRow {
+  id: string;
+  number: string;
+  status: RouteStatus;
+  routeDate: string;
+  zone: string | null;
+  driverName: string;
+  stops: number;
+  delivered: number;
+  partial: number;
+  notDelivered: number;
+  pending: number;
+  closedAt: string | null;
+}
+
+export interface RouteStop {
+  id: string;
+  position: number;
+  result: RouteStopResult;
+  note: string | null;
+  settledAt: string | null;
+  saleNumbers: string[];
+  order: Order;
+}
+
+export interface RouteMethodTotal {
+  code: string;
+  name: string;
+  affectsCash: boolean;
+  amount: number;
+}
+
+/**
+ * {@code toCollect}: lo que falta por pagar de las paradas sin marcar; {@code cash}: el efectivo que entró con las
+ * entregas (lo que entrega el repartidor); {@code deliveredValue}: todo lo cobrado en las entregas, por cualquier medio.
+ */
+export interface RouteTotals {
+  stops: number;
+  delivered: number;
+  partial: number;
+  notDelivered: number;
+  pending: number;
+  toCollect: number;
+  deliveredValue: number;
+  cash: number;
+  methods: RouteMethodTotal[];
+}
+
+export interface DeliveryRoute {
+  id: string;
+  number: string;
+  status: RouteStatus;
+  routeDate: string;
+  zone: string | null;
+  driverName: string;
+  driverPhone: string | null;
+  notes: string | null;
+  createdByName: string | null;
+  createdAt: string;
+  closedByName: string | null;
+  closedAt: string | null;
+  stops: RouteStop[];
+  totals: RouteTotals;
+}
+
+export interface RouteInput {
+  routeDate: string;
+  zone: string | null;
+  driverName: string;
+  driverPhone: string | null;
+  notes: string | null;
+  orderIds?: string[];
+}
+
+export interface AvailableOrder {
+  id: string;
+  number: string;
+  customerName: string;
+  customerPhone: string | null;
+  address: string | null;
+  dueDate: string;
+  overdue: boolean;
+  pendingTotal: number;
+  balanceDue: number;
+  pendingItems: number;
 }
 
 // ---------------------------------------------------------------- cotizaciones (decisión 260)

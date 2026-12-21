@@ -183,7 +183,8 @@ public class AnthropicInvoiceReader implements InvoiceReader {
                     unit == null ? null : unit.toUpperCase(Locale.ROOT), Boolean.TRUE.equals(l.get("packageUnit")),
                     quantity, money(l.get("unitCost"), 2).max(BigDecimal.ZERO), money(l.get("taxRate"), 2).max(BigDecimal.ZERO),
                     BigDecimal.ZERO, clip(text(l.get("lotNumber")), 40), date(text(l.get("expirationDate"))),
-                    clip(text(l.get("color")), 40), sizes(l.get("sizes"), quantity)));
+                    clip(text(l.get("color")), 40), sizes(l.get("sizes"), quantity),
+                    PackSize.valid(money(l.get("unitsPerPackage"), 0))));
         }
         String payment = text(read.get("paymentType"));
         String number = clip(text(read.get("invoiceNumber")), 40);

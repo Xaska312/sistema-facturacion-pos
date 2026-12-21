@@ -39,6 +39,10 @@ public class Tenant extends AuditableEntity {
     @Column(name = "trade_name", nullable = false)
     private String tradeName;
 
+    /** Último cambio de nombre o razón social hecho por el dueño (decisión 403); null si nunca los cambió. */
+    @Column(name = "names_changed_at")
+    private Instant namesChangedAt;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "business_type", nullable = false)
     private BusinessType businessType;
@@ -103,6 +107,13 @@ public class Tenant extends AuditableEntity {
     public void changeProfile(BusinessType type, Set<BusinessModule> enabled) {
         this.businessType = type;
         this.modules = enabled.isEmpty() ? EnumSet.noneOf(BusinessModule.class) : EnumSet.copyOf(enabled);
+    }
+
+    /** Cambia el nombre comercial y la razón social (decisión 403); el servicio revisa quién y cada cuánto. */
+    public void rename(String legalName, String tradeName, Instant now) {
+        this.legalName = legalName;
+        this.tradeName = tradeName;
+        this.namesChangedAt = now;
     }
 
     public boolean isOwnedBy(UUID userId) {

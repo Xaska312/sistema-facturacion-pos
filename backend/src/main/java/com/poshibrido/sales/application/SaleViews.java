@@ -66,6 +66,6 @@ public final class SaleViews {
     /** Lo que la pantalla de venta necesita del negocio (sin requerir permisos de configuración). */
     public record PosConfig(boolean pricesIncludeTax, BigDecimal maxDiscountPercent, boolean allowNegativeStock,
                             String currency, String receiptFooter, String businessName, UUID finalConsumerId,
-                            int tipPercent, String receiptHeader) {
+                            int tipPercent, String receiptHeader, boolean categoryPanel) {
     }
 }

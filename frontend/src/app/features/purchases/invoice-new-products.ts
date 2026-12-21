@@ -2,6 +2,7 @@ import { InvoiceNewProduct } from '../../core/api/catalog.api';
 import { SizeScale, Tax } from '../../core/api/api.models';
 import { InvoiceDraftLine } from '../../core/api/purchases.api';
 import { priceFor } from '../products/catalog-text';
+import { packageUnitGuess } from './purchase-text';
 
 /** Una línea de la factura que se va a crear (decisión 301), mientras la persona la revisa. */
 export interface NewProductRow {
@@ -23,6 +24,14 @@ export interface NewProductRow {
   sizeScaleId: string;
   color: string;
   sizeQty: Record<string, number>;
+  /**
+   * Decisión 403: se compra en paca o caja de varias y se vende por unidad. {@code perPackage} es cuántas trae (null:
+   * se vende como llega), {@code packageUnitCode} la unidad del empaque y {@code packageCost} el costo de la factura
+   * por empaque (el costo de la fila es por unidad).
+   */
+  perPackage: number | null;
+  packageUnitCode: string;
+  packageCost: number;
 }
 
 const UNITS: Record<string, string> = {
@@ -64,7 +73,7 @@ export function skuFor(name: string, supplierCode: string | null, taken: Set<str
 }
 
 export function toRows(lines: InvoiceDraftLine[], ctx: { taxes: Tax[]; scales: SizeScale[]; margin: number;
-  pricesIncludeTax: boolean; variants: boolean }): NewProductRow[] {
+  pricesIncludeTax: boolean; variants: boolean; units?: { id: string; code: string; name: string }[] }): NewProductRow[] {
   const taken = new Set<string>();
   return lines.map((l) => {
     const taxCode = taxFor(l.taxRate, ctx.taxes);
@@ -73,6 +82,10 @@ export function toRows(lines: InvoiceDraftLine[], ctx: { taxes: Tax[]; scales: S
     const scale = scaleFor(l.sizes.map((s) => s.size), ctx.scales);
     const sizeQty: Record<string, number> = {};
     l.sizes.forEach((s) => (sizeQty[s.size.trim().toUpperCase()] = s.quantity));
+    const perPackage = !withSizes && l.unitsPerPackage && l.unitsPerPackage > 1 ? l.unitsPerPackage : null;
+    const units = ctx.units ?? [];
+    const packId = packageUnitGuess(l.unitCode, l.description, units, units.filter((u) => u.code === 'UND').map((u) => u.id));
+    const cost = perPackage ? Math.round((l.unitCost / perPackage) * 100) / 100 : l.unitCost;
     return {
       lineNo: l.lineNo,
       selected: true,
@@ -83,14 +96,17 @@ export function toRows(lines: InvoiceDraftLine[], ctx: { taxes: Tax[]; scales: S
       sku: skuFor(l.description, l.supplierCode, taken),
       name: l.description,
       category: '',
-      unitCode: UNITS[(l.unitCode ?? '').toUpperCase()] ?? 'UND',
+      unitCode: perPackage ? 'UND' : UNITS[(l.unitCode ?? '').toUpperCase()] ?? 'UND',
       taxCode,
-      cost: l.unitCost,
-      price: l.unitCost > 0 ? priceFor(l.unitCost, ctx.margin, rate, ctx.pricesIncludeTax) : 0,
+      cost,
+      price: cost > 0 ? priceFor(cost, ctx.margin, rate, ctx.pricesIncludeTax) : 0,
       withSizes,
       sizeScaleId: scale?.id ?? '',
       color: l.color ?? '',
       sizeQty,
+      perPackage,
+      packageUnitCode: units.find((u) => u.id === packId)?.code ?? 'PAQ',
+      packageCost: l.unitCost,
     };
   });
 }
@@ -117,6 +133,14 @@ export function rowProblem(row: NewProductRow, scales: SizeScale[]): string | nu
   }
   if (!(row.cost >= 0)) {
     return 'El costo no es válido.';
+  }
+  if (!row.withSizes && row.perPackage !== null) {
+    if (!(row.perPackage > 1)) {
+      return 'Escribe cuántas unidades trae el empaque.';
+    }
+    if (row.packageUnitCode === row.unitCode) {
+      return 'El empaque y la unidad de venta no pueden ser la misma.';
+    }
   }
   if (row.withSizes) {
     if (!row.sizeScaleId) {
@@ -153,9 +177,24 @@ export function toItems(rows: NewProductRow[], scales: SizeScale[]): InvoiceNewP
       barcode: r.withSizes ? null : r.barcode,
       sizeScaleId: r.withSizes ? r.sizeScaleId : null,
       color: r.withSizes && r.color.trim() ? r.color.trim() : null,
+      ...(!r.withSizes && r.perPackage && r.perPackage > 1
+        ? { packageUnitCode: r.packageUnitCode, packageFactor: r.perPackage } : {}),
       sizes: !r.withSizes || !scale ? [] : scale.sizes
         .map((s) => ({ size: s.label, quantity: Number(r.sizeQty[s.label.toUpperCase()]) || 0 }))
         .filter((s) => s.quantity > 0),
     };
   });
+}
+
+/**
+ * Prende o apaga "Se compra en empaque y se vende por unidad" (decisión 403): el costo de la fila pasa a ser el de la
+ * unidad (el de la factura dividido) o vuelve al de la factura.
+ */
+export function setPackaged(row: NewProductRow, perPackage: number | null): void {
+  const per = perPackage && perPackage > 1 ? Math.floor(perPackage) : null;
+  row.perPackage = perPackage === null ? null : per ?? 0;
+  if (perPackage !== null && row.unitCode !== 'UND' && row.packageUnitCode !== 'UND') {
+    row.unitCode = 'UND';
+  }
+  row.cost = per ? Math.round((row.packageCost / per) * 100) / 100 : row.packageCost;
 }
