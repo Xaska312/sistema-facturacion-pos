@@ -537,10 +537,14 @@ export const MANUAL: readonly ManualChapter[] = [
           'Cada línea dice en qué comanda salió (Cocina #12). Si algo quedó sin enviar, arriba aparece "Enviar ahora".',
           'En el computador que tiene la impresora entra a Comandas y marca, en "Impresora de este equipo", las '
             + 'estaciones que imprime (Cocina, Bar). Mientras XASKA esté abierto ahí, imprime solo cada comanda nueva.',
-          'Para que Chrome imprima sin preguntar, crea un acceso directo a Chrome y agrega al final del destino '
+          'Con XASKA Impresora instalado (Ajustes → Impresora de este equipo) la comanda sale directo a la térmica, sin '
+            + 'la ventana de Windows. Sin él, para que Chrome imprima sin preguntar, crea un acceso directo a Chrome y agrega al final del destino '
             + '--kiosk-printing (por ejemplo: "chrome.exe" --kiosk-printing https://app.xaska.co). Elige la impresora '
             + 'térmica como predeterminada en Windows.',
           'Para volver a sacar una comanda toca "Reimprimir" en Comandas o en la cuenta.',
+          'En la hora pico, si la impresión te estorba, apaga "Imprimir comandas solas" en Comandas o en la pantalla de '
+            + 'Cocina: no sale nada solo ni se abre la ventana de Windows, y las comandas quedan "Sin imprimir" para '
+            + 'sacarlas cuando quieras. Al prenderlo otra vez no salen de golpe las acumuladas.',
         ],
         tips: [
           'El término de la carne (y cualquier opción obligatoria de una sola elección, como el tamaño) sale destacado en '
@@ -930,6 +934,10 @@ export const MANUAL: readonly ManualChapter[] = [
             + 'nuevas.',
           'Revisa la presentación si la factura viene por caja, anota lote y vencimiento si faltan, rechaza lo que '
             + 'llegó mal y termina como siempre con la revisión técnica y el pago.',
+          'Lo que compras en paca o caja y vendes por unidad: si la factura dice cuántas trae (PACA X12) y el producto '
+            + 'ya tiene esa presentación, se elige sola. Si no la tiene, toca "Crear presentación ×12": entran 12 '
+            + 'unidades por cada paca y el costo por unidad sale de dividir. En "Crear los que faltan" marca "Se compra '
+            + 'en empaque y se vende por unidad" y el producto queda por unidad con su paca.',
         ],
         tips: [
           'La próxima factura de ese proveedor sale casi sola: XASKA recuerda su código para cada producto.',
@@ -1704,8 +1712,9 @@ export const MANUAL: readonly ManualChapter[] = [
           'El día del negocio empieza a las: para bares y negocios que cierran de madrugada. Con 6:00 a. m., lo vendido '
             + 'hasta esa hora cuenta en el día anterior en Reportes, Inicio y Aska. La caja no cambia: se cierra por turno.',
           'Marca: sube tu logo (sale en el encabezado y en el tiquete) y elige el color de la app entre los de la paleta; toca un color para verlo antes de guardarlo.',
+          'Nombre y razón social: si cambiaste de razón social o de nombre, cámbialos arriba en Ajustes. El nombre comercial sale en tiquetes, cotizaciones, pedidos y correos. Solo el dueño los cambia y se puede una vez cada 30 días; si es urgente, escríbenos.',
         ],
-        who: 'Para cambiarlos: Propietario y Administrador.',
+        who: 'Para cambiarlos: Propietario y Administrador (el nombre y la razón social, solo el dueño).',
       },
       {
         id: 'planes',

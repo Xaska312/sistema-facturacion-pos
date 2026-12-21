@@ -8,6 +8,8 @@ import {
   invoiceLineNotice,
   invoiceTotalNotice,
   linesProblem,
+  missingPresentation,
+  packageUnitGuess,
   normalizeLot,
   purchaseBadge,
   receiptLine,
@@ -152,6 +154,34 @@ describe('recepción de compras (Fase 13-2, decisión 280)', () => {
         match: { productId: 'p1', unitId: null, by: 'BARCODE', lastCost: 1000 } }), 1, 'BARCODE');
       expect(invoiceLineNotice(box)).toContain('viene por caja');
       expect(invoiceLineNotice({ ...box, rejected: true })).toBeNull();
+    });
+
+    it('paca ×12 (decisión 403): elige la presentación que trae 12 o pide crearla', () => {
+      const byMemory = { productId: 'p1', unitId: null, by: 'BARCODE' as const, lastCost: 1000 };
+      // El producto ya tiene caja ×10: una factura "CJ X10" la elige sola.
+      const ten = invoiceLine(product(), draftLine({ packageUnit: true, unitCode: 'BX', unitsPerPackage: 10,
+        unitCost: 10000, match: byMemory }), 1, 'BARCODE');
+      expect(ten.unitId).toBe('cj');
+      expect(missingPresentation(ten)).toBeNull();
+      expect(invoiceLineNotice(ten)).toBeNull();
+      // Paca ×12 no existe: la línea queda por unidad y se ofrece crearla.
+      const twelve = invoiceLine(product(), draftLine({ packageUnit: true, unitCode: 'PK', unitsPerPackage: 12,
+        description: 'GASEOSA PACA X12', unitCost: 12000, match: byMemory }), 1, 'BARCODE');
+      expect(twelve.unitId).toBe('und');
+      expect(missingPresentation(twelve)).toBe(12);
+      expect(invoiceLineNotice(twelve)).toContain('crea la presentación ×12');
+      expect(missingPresentation({ ...twelve, rejected: true })).toBeNull();
+      // Con la caja ×10 elegida a mano se avisa que no cuadra con lo que dice la factura.
+      expect(invoiceLineNotice({ ...twelve, unitId: 'cj' })).toContain('trae 12 y la presentación elegida es ×10');
+    });
+
+    it('adivina la unidad del empaque entre las del negocio', () => {
+      const units = [{ id: 'u1', code: 'UND', name: 'Unidad' }, { id: 'u2', code: 'CJ', name: 'Caja' },
+        { id: 'u3', code: 'PAQ', name: 'Paquete' }, { id: 'u4', code: 'PACA', name: 'Paca' }];
+      expect(packageUnitGuess('PK', 'GASEOSA PACA X12', units, ['u1'])).toBe('u4');
+      expect(packageUnitGuess('BX', 'GALLETA X24', units, ['u1'])).toBe('u2');
+      expect(packageUnitGuess('BX', 'GALLETA X24', units, ['u1', 'u2'])).toBe('u3');
+      expect(packageUnitGuess(null, 'CHICLE', units, ['u1'])).toBe('u3');
     });
 
     it('avisa si lo cargado no cuadra con el total de la factura (lo rechazado cuenta)', () => {

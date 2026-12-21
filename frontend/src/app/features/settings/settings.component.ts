@@ -23,6 +23,7 @@ import { PageHeaderComponent } from '../../shared/page-header.component';
 import { BrandingSectionComponent } from './branding-section.component';
 import { settingsIndex } from './settings-index';
 import { PrinterSectionComponent } from './printer-section.component';
+import { BusinessNamesSectionComponent } from './business-names-section.component';
 import { BusinessProfileSectionComponent } from './business-profile-section.component';
 import { maxLines } from '../../shared/receipt/doc-header';
 import { DEFAULT_REMINDER, MAX_REMINDER, REMINDER_VARIABLES, isDefaultReminder, reminderMessage }
@@ -54,7 +55,7 @@ const TIMEZONE_LABEL: Record<string, string> = {
 @Component({
   selector: 'app-settings',
   imports: [RouterLink, PaymentMethodsSectionComponent, DigestSettingsComponent, XaskaIaLogoComponent, ConsumptionTaxSectionComponent, TechnicalDirectorSectionComponent, ReactiveFormsModule, FormsModule, ButtonComponent, AppInputDirective, PageHeaderComponent, FormDialogComponent,
-    BrandingSectionComponent, PrinterSectionComponent, BusinessProfileSectionComponent],
+    BrandingSectionComponent, PrinterSectionComponent, BusinessNamesSectionComponent, BusinessProfileSectionComponent],
   template: `
     <app-page-header title="Ajustes del negocio" description="Cómo funciona tu negocio: tipo y módulos, inventario, impuestos, zona horaria, moneda, tiquete y marca." />
 
@@ -68,6 +69,7 @@ const TIMEZONE_LABEL: Record<string, string> = {
       </ul>
     </nav>
 
+    <app-business-names-section id="nombre" class="block scroll-mt-24" />
     <app-business-profile-section id="tipo" class="block scroll-mt-24" />
 
     @if (sub(); as s) {

@@ -15,8 +15,8 @@ import { ReceiptWidth, loadReceiptWidth, saveReceiptWidth } from '../../shared/r
 import { openFor } from '../dining/dining-labels';
 import { liveRefresh } from '../../core/realtime/live-refresh';
 import { LiveReplacedComponent } from '../../core/realtime/live-replaced.component';
-import { printComandas } from './comanda-print';
 import { ticketStatusLabel } from './ticket-labels';
+import { AutoPrintSwitchComponent } from './auto-print-switch.component';
 import { KitchenPrinterService } from './kitchen-printer';
 
 /** Respaldo: cada cuánto se actualiza la lista sin conexión en tiempo real (Fase 12b-4). */
@@ -29,7 +29,7 @@ const REFRESH_MS = 10_000;
  */
 @Component({
   selector: 'app-tickets',
-  imports: [FormsModule, RouterLink, ButtonComponent, ButtonLinkComponent, SkeletonComponent, PageHeaderComponent, EmptyStateComponent, XIconComponent,
+  imports: [FormsModule, AutoPrintSwitchComponent, RouterLink, ButtonComponent, ButtonLinkComponent, SkeletonComponent, PageHeaderComponent, EmptyStateComponent, XIconComponent,
     LiveReplacedComponent],
   template: `
     <app-page-header title="Comandas" description="Lo que se ha enviado a cocina y bar en las últimas horas.">
@@ -67,6 +67,10 @@ const REFRESH_MS = 10_000;
           }
         </div>
       }
+      @if (printer.config(); as c) {
+        <!-- Decisión 403: en la hora pico se apaga la impresión sola sin dejar de ser la impresora de la estación. -->
+        <app-auto-print-switch class="block mt-3" />
+      }
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3 text-sm">
         <label class="flex items-center gap-2">
           <span>Papel</span>
@@ -83,7 +87,8 @@ const REFRESH_MS = 10_000;
         }
       </div>
       <p class="text-xs text-muted mt-2">
-        Para que no pregunte antes de imprimir, abre Chrome con <code>--kiosk-printing</code> (en el manual: Restaurante → Comandas).
+        Con XASKA Impresora instalado (Ajustes → Impresora de este equipo) la comanda sale directo, sin la ventana de
+        Windows. Sin él, abre Chrome con <code>--kiosk-printing</code> (en el manual: Restaurante → Comandas).
       </p>
     </section>
 
@@ -267,19 +272,19 @@ export class TicketsComponent implements OnInit {
   }
 
   protected test(): void {
-    void printComandas([{
+    void this.printer.output([{
       id: 'prueba', number: 0, branchId: '', tabId: '', tabLabel: 'Prueba de impresora', kind: 'TABLE', guests: null,
       notes: null, phone: null, address: null, stationId: '', stationName: 'Cocina', sentAt: new Date().toISOString(), sentById: null, sentByName: null,
       status: 'NEW', printCount: 1, type: 'ORDER', voidOfNumber: null, preparingAt: null, readyAt: null, items: [{ id: 'i', name: 'Hamburguesa', quantity: 1, note: 'sin cebolla', voided: false, prepared: false,
         modifiers: [{ groupName: 'Término', name: 'Medio', quantity: 1, highlight: true }] }],
-    }], this.width());
+    }]);
   }
 
   protected print(ticket: KitchenTicket): void {
     this.api.print(ticket.id).subscribe({
       next: (t) => {
         this.tickets.update((list) => (list ?? []).map((x) => (x.id === t.id ? t : x)));
-        void printComandas([t], this.width());
+        void this.printer.output([t]);
       },
     });
   }

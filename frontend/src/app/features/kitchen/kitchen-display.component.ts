@@ -12,6 +12,7 @@ import { XIconComponent } from '../../shared/icons/xicon.component';
 import { formatQuantity } from '../../shared/money';
 import { alarm, chime, unlockSound } from '../../shared/sound';
 import { isTakeawayNote, noteWithoutTakeaway } from '../dining/pending-items';
+import { AutoPrintSwitchComponent } from './auto-print-switch.component';
 import { minutesSince, preparedProgress, ticketStatusLabel, urgency, withPrepared } from './ticket-labels';
 
 const STATIONS_KEY = 'pos.kitchenDisplay.stations';
@@ -43,7 +44,7 @@ function saveStations(ids: readonly string[]): void {
  */
 @Component({
   selector: 'app-kitchen-display',
-  imports: [ButtonComponent, SkeletonComponent, XIconComponent, LiveReplacedComponent],
+  imports: [ButtonComponent, SkeletonComponent, XIconComponent, LiveReplacedComponent, AutoPrintSwitchComponent],
   template: `
     <div class="kds" [class.kds--full]="full()">
       <header class="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -57,7 +58,8 @@ function saveStations(ids: readonly string[]): void {
             </p>
           </div>
         </div>
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <app-auto-print-switch />
           @if (!soundOn()) {
             <app-button label="Activar sonido" icon="pi pi-volume-up" (clicked)="enableSound()" />
           }

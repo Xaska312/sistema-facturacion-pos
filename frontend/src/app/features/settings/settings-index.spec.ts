@@ -6,13 +6,13 @@ const NONE: SettingsFlags = { subscription: false, quotes: false, credit: false,
 describe('settingsIndex (decisión 389)', () => {
   it('lists only the parts that are on the page, in page order', () => {
     expect(settingsIndex(NONE).map((e) => e.id))
-      .toEqual(['tipo', 'ventas', 'horario', 'documentos', 'marca', 'medios-pago']);
+      .toEqual(['nombre', 'tipo', 'ventas', 'horario', 'documentos', 'marca', 'medios-pago']);
   });
 
   it('adds module and plan parts when they show', () => {
     const ids = settingsIndex({ ...NONE, subscription: true, credit: true, tables: true, canEdit: true, owner: true })
       .map((e) => e.id);
-    expect(ids).toEqual(['tipo', 'suscripcion', 'ventas', 'horario', 'documentos', 'fiados', 'mesas', 'inc', 'marca',
+    expect(ids).toEqual(['nombre', 'tipo', 'suscripcion', 'ventas', 'horario', 'documentos', 'fiados', 'mesas', 'inc', 'marca',
       'medios-pago', 'eliminar']);
   });
 

@@ -154,6 +154,46 @@ public class ProductService {
         return view;
     }
 
+    /**
+     * Agrega una presentación sin tocar lo demás del producto (decisión 403): desde Recibir mercancía, cuando la factura
+     * trae el producto por paca, caja o canasta y el producto aún no tiene esa presentación. Si ya la tiene con el mismo
+     * factor no cambia nada; con otro factor, 422 (cada unidad es una sola presentación por producto).
+     */
+    @Transactional
+    public ProductView addPresentation(UUID id, UUID unitId, BigDecimal factor) {
+        References refs = references();
+        Product product = find(id);
+        if (product.isVariant()) {
+            throw new BusinessRuleException("Este producto es una talla de un modelo: edítalo desde el modelo.");
+        }
+        requireActiveUnit(unitId, refs, "La unidad de la presentación");
+        if (unitId.equals(product.getBaseUnitId())) {
+            throw new BusinessRuleException("Una presentación no puede usar la unidad base del producto.");
+        }
+        if (factor == null || factor.compareTo(BigDecimal.ONE) <= 0) {
+            throw new BusinessRuleException("La presentación debe traer más de una unidad.");
+        }
+        var existing = product.conversionFor(unitId);
+        if (existing.isPresent()) {
+            if (existing.get().getFactor().compareTo(factor) == 0) {
+                return toView(product, refs, listItems.findByProduct(id));
+            }
+            throw new BusinessRuleException("Este producto ya tiene la presentación " + refs.units().get(unitId).getCode()
+                    + " ×" + existing.get().getFactor().stripTrailingZeros().toPlainString()
+                    + ". Usa otra unidad (por ejemplo Paquete o Caja) o cámbiala en el producto.");
+        }
+        Map<String, Object> before = snapshot(toView(product, refs, listItems.findByProduct(id)));
+        Set<Product.ConversionData> conversions = new HashSet<>();
+        product.getConversions().forEach(c -> conversions.add(
+                new Product.ConversionData(c.getUnitId(), c.getFactor(), c.getSalePrice())));
+        conversions.add(new Product.ConversionData(unitId, factor, null));
+        product.replaceConversions(conversions);
+        products.flush();
+        ProductView view = toView(product, refs, listItems.findByProduct(id));
+        audit.log("PRODUCT_UPDATED", "product", id, before, snapshot(view));
+        return view;
+    }
+
     @Transactional
     public ProductView setActive(UUID id, boolean active) {
         Product product = find(id);

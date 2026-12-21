@@ -104,6 +104,8 @@ export interface InvoiceDraftLine {
   /** Ropa y calzado leídos con IA (decisión 301): color y cuántos llegaron de cada talla; vacíos si no aplica. */
   color: string | null;
   sizes: { size: string; quantity: number }[];
+  /** Cuántas unidades trae el empaque ("PACA X12" → 12), si la factura lo dice (decisión 403). */
+  unitsPerPackage?: number | null;
 }
 
 /** Borrador que sale de la factura cargada: nada queda registrado hasta confirmar la recepción. */

@@ -10,6 +10,7 @@ import com.poshibrido.tenancy.application.CurrentTenant;
 import com.poshibrido.tenancy.domain.BusinessModule;
 import com.poshibrido.tenancy.domain.BusinessType;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
@@ -44,6 +45,21 @@ public class BusinessProfileController {
 
     public record ChangeRequest(@NotNull BusinessType businessType,
                                 @NotNull @Size(max = 20) List<@NotNull BusinessModule> modules) {
+    }
+
+    public record RenameRequest(@NotBlank @Size(max = 200) String legalName, @NotBlank @Size(max = 200) String tradeName) {
+    }
+
+    /** Nombre comercial y razón social (decisión 403): cualquier miembro los ve; el dueño los cambia cada 30 días. */
+    @GetMapping("/names")
+    public BusinessProfileService.BusinessNames names() {
+        return service.names(CurrentTenant.require().id(), CurrentActor.requireUserId());
+    }
+
+    @PutMapping("/names")
+    public BusinessProfileService.BusinessNames rename(@Valid @RequestBody RenameRequest request) {
+        return service.rename(CurrentTenant.require().id(), CurrentActor.requireUserId(), request.legalName(),
+                request.tradeName());
     }
 
     @GetMapping

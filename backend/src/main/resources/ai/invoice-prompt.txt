@@ -12,7 +12,7 @@ Reglas:
 - Una línea por cada producto de la factura, en el mismo orden:
   - description: el nombre del producto como aparece.
   - sellerCode: el código o referencia del proveedor, si aparece. barcode: el código de barras (EAN, 8 a 14 dígitos), si aparece.
-  - quantity: la cantidad facturada. unit: la unidad tal como aparece (UND, CAJA, PAQ, KG, DISPLAY…); packageUnit=true si es caja, paquete, display, bulto, docena o similar que trae varias unidades.
+  - quantity: la cantidad facturada. unit: la unidad tal como aparece (UND, CAJA, PAQ, KG, DISPLAY…); packageUnit=true si es caja, paquete, display, bulto, docena o similar que trae varias unidades. unitsPerPackage: cuántas unidades trae ese empaque si la factura lo dice ("PACA X12" → 12, "CJ 24 UND" → 24, docena → 12); 0 si no lo dice o si la línea no es un empaque. No confundas el contenido de cada unidad (X 500 G, X 1.5 L, 400 ML) con cuántas trae.
   - unitCost: el valor de UNA unidad de la línea SIN IVA y ya con el descuento de la línea. Si la factura muestra los precios con IVA incluido, quítale el IVA. Si solo trae el total de la línea, divídelo por la cantidad.
   - taxRate: el porcentaje de IVA de la línea (por ejemplo 0, 5 o 19); 0 si es excluido o exento.
   - lotNumber y expirationDate: solo si aparecen (medicamentos y alimentos).

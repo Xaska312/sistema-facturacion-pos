@@ -55,6 +55,9 @@ export interface InvoiceNewProduct {
   sizeScaleId: string | null;
   color: string | null;
   sizes: { size: string; quantity: number }[];
+  /** Decisión 403: se compra en este empaque (PAQ, CJ…) con tantas unidades y se vende por unidad. */
+  packageUnitCode?: string;
+  packageFactor?: number;
 }
 
 export interface InvoiceCreatedLine {
@@ -171,6 +174,11 @@ export class CatalogApi {
   }
 
   /** Con {@code silent}, un 4xx (p. ej. un favorito que ya no existe) no muestra el toast global. */
+  /** Agrega una presentación (paca ×12, caja ×24) sin tocar lo demás del producto (decisión 403). */
+  addPresentation(productId: string, unitId: string, factor: number): Observable<Product> {
+    return this.http.post<Product>(`/api/v1/products/${productId}/presentations`, { unitId, factor });
+  }
+
   product(id: string, silent = false): Observable<Product> {
     return this.http.get<Product>(`/api/v1/products/${id}`, {
       context: new HttpContext().set(SILENT_CLIENT_ERRORS, silent),

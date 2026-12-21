@@ -39,6 +39,7 @@ class EndpointPermissionsIT extends IntegrationTest {
     private static final Set<String> OPEN_TO_MEMBERS = Set.of(
             "[GET] /api/v1/branding", "[GET] /api/v1/branding/header",
             "[GET] /api/v1/business-profile", "[PUT] /api/v1/business-profile",
+            "[GET] /api/v1/business-profile/names", "[PUT] /api/v1/business-profile/names",
             "[GET] /api/v1/subscription");
 
     @Autowired

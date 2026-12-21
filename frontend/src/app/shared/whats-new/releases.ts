@@ -11,6 +11,15 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    id: '2026-12-21',
+    title: 'Pacas, comandas y el nombre del negocio',
+    items: [
+      'Lo que compras en paca o caja y vendes por unidad: al cargar la factura, "Crear presentación ×12" deja entrar 12 unidades por paca con el costo por unidad.',
+      'En Comandas y en Cocina, apaga "Imprimir comandas solas" en la hora pico: no sale nada ni se abre la ventana de Windows. Con XASKA Impresora salen directo.',
+      'Si cambiaste de razón social o de nombre, cámbialo en Ajustes → Nombre y razón social (una vez cada 30 días).',
+    ],
+  },
+  {
     id: '2026-12-19',
     title: 'Vende por unidad o por canasta',
     items: [

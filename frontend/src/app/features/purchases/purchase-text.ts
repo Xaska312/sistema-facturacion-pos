@@ -42,6 +42,8 @@ export interface InvoiceLineInfo {
   /** La factura viene por caja o paquete. */
   unitCode: string | null;
   packageUnit: boolean;
+  /** Cuántas unidades trae el empaque según la factura (decisión 403). */
+  unitsPerPackage: number | null;
 }
 
 /** Revisión técnica al recibir (Resolución 1403 de 2007): se confirma cada punto antes de registrar. */
@@ -206,8 +208,15 @@ export function invoiceLine(product: Product, draft: InvoiceDraftLine, key: numb
                             by: InvoiceMatchBy | 'MANUAL'): ReceiptDraftLine {
   let line = receiptLine(product, key);
   const unitId = draft.match?.productId === product.id ? draft.match.unitId : null;
+  const perPackage = draft.unitsPerPackage && draft.unitsPerPackage > 1 ? draft.unitsPerPackage : null;
   if (unitId && line.units.some((u) => u.id === unitId)) {
     line = { ...line, unitId };
+  } else if (perPackage) {
+    // Decisión 403: la factura dice cuántas trae (paca ×12) y el producto ya tiene esa presentación.
+    const same = line.units.find((u) => u.factor === perPackage);
+    if (same) {
+      line = { ...line, unitId: same.id };
+    }
   }
   return {
     ...line,
@@ -223,8 +232,50 @@ export function invoiceLine(product: Product, draft: InvoiceDraftLine, key: numb
       lastCost: draft.match?.productId === product.id ? draft.match.lastCost : (product.cost > 0 ? product.cost : null),
       unitCode: draft.unitCode,
       packageUnit: draft.packageUnit,
+      unitsPerPackage: perPackage,
     },
   };
+}
+
+/**
+ * Cuántas unidades trae el empaque de la factura cuando el producto aún no tiene esa presentación y la línea va por
+ * unidad (decisión 403): la pantalla ofrece crearla con un toque. null si no hace falta.
+ */
+export function missingPresentation(line: ReceiptDraftLine): number | null {
+  const per = line.invoice?.unitsPerPackage ?? null;
+  if (!per || line.rejected) {
+    return null;
+  }
+  const factor = line.units.find((u) => u.id === line.unitId)?.factor ?? 1;
+  return factor === 1 && !line.units.some((u) => u.factor === per) ? per : null;
+}
+
+/** La unidad que mejor nombra el empaque de la factura (caja, paquete, docena…) entre las del negocio. */
+export function packageUnitGuess(invoiceUnit: string | null, description: string,
+                                 units: readonly { id: string; code: string; name: string }[],
+                                 taken: readonly string[]): string | null {
+  const text = `${invoiceUnit ?? ''} ${description}`.toUpperCase();
+  const wanted: [RegExp, string[]][] = [
+    [/\bPACA\b/, ['PACA']],
+    [/\bCANASTA\b/, ['CANASTA', 'CAN']],
+    [/\bSIX\s?PACK\b/, ['SIXPACK', 'SIX']],
+    [/\bDISPLAY\b/, ['DISPLAY', 'DSP']],
+    [/\bBULTO\b/, ['BULTO']],
+    [/\b(DZN|DOC|DOCENA)\b/, ['DOC', 'DZN']],
+    [/\b(BX|CS|CJ|CAJA|CT)\b/, ['CJ', 'CAJA']],
+    [/\b(PK|PA|PQ|PAQ|PAQUETE)\b/, ['PAQ', 'PK']],
+  ];
+  const free = units.filter((u) => !taken.includes(u.id));
+  for (const [pattern, codes] of wanted) {
+    if (pattern.test(text)) {
+      const unit = free.find((u) => codes.includes(u.code.toUpperCase()) || codes.includes(u.name.toUpperCase()));
+      if (unit) {
+        return unit.id;
+      }
+    }
+  }
+  return free.find((u) => u.code.toUpperCase() === 'PAQ')?.id ?? free.find((u) => u.code.toUpperCase() === 'CJ')?.id
+    ?? null;
 }
 
 /**
@@ -241,8 +292,14 @@ export function invoiceLineNotice(line: ReceiptDraftLine): string | null {
     notes.push(`Se eligió por el nombre "${info.description}": confirma que es este producto`);
   }
   const factor = line.units.find((u) => u.id === line.unitId)?.factor ?? 1;
-  if (info.packageUnit && factor === 1 && line.units.length > 1) {
-    notes.push(`la factura viene por ${unitName(info.unitCode)}: elige la presentación`);
+  const per = info.unitsPerPackage;
+  if (per && factor === 1 && !line.units.some((u) => u.factor === per)) {
+    notes.push(`la factura viene por ${unitName(info.unitCode)} de ${per}: crea la presentación ×${per} para que entren `
+      + `${per} unidades por cada una`);
+  } else if ((info.packageUnit || per) && factor === 1 && line.units.length > 1) {
+    notes.push(`la factura viene por ${unitName(info.unitCode)}${per ? ' de ' + per : ''}: elige la presentación`);
+  } else if (per && factor !== 1 && factor !== per) {
+    notes.push(`la factura dice que cada ${unitName(info.unitCode)} trae ${per} y la presentación elegida es ×${factor}`);
   }
   const cost = num(line.unitCost);
   if (info.lastCost && info.lastCost > 0 && cost >= 0) {
